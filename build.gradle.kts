@@ -1,0 +1,109 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import java.net.URL
+
+repositories {
+  jcenter()
+  mavenCentral()
+}
+
+val ktlintCfg by configurations.creating
+
+dependencies {
+  compile(kotlin("stdlib"))
+  compile("org.apache.commons:commons-lang3:3.9")
+  testCompile("junit:junit:4.12")
+  testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
+  ktlintCfg("com.github.shyiko:ktlint:0.32.0")
+//  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
+}
+
+plugins {
+  kotlin("jvm") version "1.3.31"
+  application
+  java
+  id("org.jetbrains.dokka") version "0.9.18"
+  id("io.gitlab.arturbosch.detekt") version "1.0.0-RC14"
+  id("com.github.sherter.google-java-format") version "0.8"
+  id("com.github.johnrengelman.shadow") version "5.0.0"
+  id("org.gretty") version "2.3.1"
+//  checkstyle
+  war
+  jacoco
+}
+
+application {
+  mainClassName = "com.fujitsu.labs.transe.TransE"
+}
+
+tasks {
+  "wrapper"(Wrapper::class) {
+    distributionType = Wrapper.DistributionType.ALL
+  }
+
+  withType<Jar> {
+    manifest {
+      attributes(mapOf("Main-Class" to application.mainClassName))
+    }
+  }
+}
+
+val ktlint by tasks.creating(JavaExec::class) {
+  group = "verification"
+  main = "com.github.shyiko.ktlint.Main"
+  classpath = ktlintCfg
+  args("--verbose", "--reporter=plain", "--reporter=checkstyle,output=$buildDir/reports/ktlint.xml", "src/main/kotlin/**/*.kt")
+
+}
+
+
+val ktlintFormat by tasks.creating(JavaExec::class) {
+  group = "formatting"
+  main = "com.github.shyiko.ktlint.Main"
+  classpath = ktlintCfg
+  args("-F", "src/**/*.kt")
+
+}
+
+
+val dokka by tasks.getting(org.jetbrains.dokka.gradle.DokkaTask::class) {
+  outputFormat = "javadoc"
+  outputDirectory = "$buildDir/javadoc"
+  jdkVersion = 8
+  noStdlibLink = true
+  externalDocumentationLink(delegateClosureOf<org.jetbrains.dokka.DokkaConfiguration.ExternalDocumentationLink.Builder> {
+    url = URL("file:///tmp/")
+  })
+}
+
+val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
+  input = files("src/main/kotlin")
+}
+
+gretty {
+  servletContainer = "jetty9.4"
+}
+
+tasks.getByName<Test>("test") {
+  testLogging {
+    exceptionFormat = TestExceptionFormat.FULL
+    showStandardStreams = true
+  }
+}
+
+jacoco {
+  toolVersion = "0.8.2"
+}
+
+tasks.jacocoTestReport {
+  reports {
+    html.isEnabled = true
+    xml.isEnabled = true
+  }
+}
+
+tasks.withType<JacocoReport> {
+  dependsOn("test")
+  executionData(tasks.withType<Test>())
+  setClassDirectories(files(listOf("build/classes/kotlin/main")))
+  //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
+}
