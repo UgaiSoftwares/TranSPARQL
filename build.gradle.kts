@@ -1,8 +1,8 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.jvm.tasks.Jar
 import java.net.URL
 
 repositories {
-  jcenter()
   mavenCentral()
 }
 
@@ -35,7 +35,7 @@ plugins {
 }
 
 application {
-  mainClassName = "com.fujitsu.labs.transe.example.Exampke1Kt"
+  mainClassName = "com.fujitsu.labs.transe.example.Example1Kt"
 }
 
 tasks {
@@ -49,6 +49,7 @@ tasks {
     }
   }
 }
+
 
 val ktlint by tasks.creating(JavaExec::class) {
   group = "verification"
