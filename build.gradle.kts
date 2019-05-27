@@ -11,6 +11,9 @@ val ktlintCfg by configurations.creating
 dependencies {
   compile(kotlin("stdlib"))
   compile("org.apache.commons:commons-lang3:3.9")
+  compile("org.nd4j:nd4j-native-platform:0.9.1")
+  compile("com.opencsv:opencsv:4.6")
+  compile("io.github.microutils:kotlin-logging:1.6.24")
   testCompile("junit:junit:4.12")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
   ktlintCfg("com.github.shyiko:ktlint:0.32.0")
@@ -32,7 +35,7 @@ plugins {
 }
 
 application {
-  mainClassName = "com.fujitsu.labs.transe.TransE"
+  mainClassName = "com.fujitsu.labs.transe.example.Exampke1Kt"
 }
 
 tasks {

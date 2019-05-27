@@ -5,14 +5,18 @@
  */
 package com.fujitsu.labs.transe
 
+import mu.KotlinLogging
 import org.apache.commons.lang3.tuple.ImmutableTriple
 import org.apache.commons.lang3.tuple.Triple
+import org.nd4j.linalg.api.ndarray.INDArray
+import org.nd4j.linalg.factory.Nd4j
 
 /**
  * @author ugai
  */
 class TransE {
 
+    private val logger = KotlinLogging.logger {}
     private val L1_flag = true
     private val n = 200 // dimension
     private val method = 0
@@ -26,7 +30,7 @@ class TransE {
     private val id2entity: MutableMap<Int, String> = mutableMapOf()
     private val id2relation: MutableMap<Int, String> = mutableMapOf()
     private val left_entity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
-    private val right_entity: MutableMap<Int, MutableMap<Int,Int>> = mutableMapOf()
+    private val right_entity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
     private val left_num: MutableMap<Int, Double?> = mutableMapOf()
     private val right_num: MutableMap<Int, Double?> = mutableMapOf()
     private val ok: MutableSet<Triple<Int, Int, Int>> = mutableSetOf()
@@ -39,49 +43,82 @@ class TransE {
     private var entity_vec: Array<DoubleArray> = arrayOf()
     private var relation_tmp: Array<DoubleArray> = arrayOf()
     private var entity_tmp: Array<DoubleArray> = arrayOf()
+    private var entityNdMap: MutableMap<String, INDArray>? = null
+    private var relationNdMap: MutableMap<String, INDArray>? = null
 
-    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>) {
-        //       ok = HashSet()
 
-        //       entity2id = HashMap()
-        //       id2entity = HashMap()
+
+    fun predictTail(head: String, relation: String): MutableMap<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecA = entityMap[head]!!
+        val vecR1 = relationMap[relation]
+        //    val r = vecA + vecR1
+        val vecC = vecA.add(vecR1)
+        val map = entityMap.asIterable().associate { it.key to vecC.distance1(entityMap[it.key]) }
+        val max = map.maxBy { it.value }
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second / max!!.value }.toMutableMap()
+    }
+
+    fun predictTail(head:String, relation:String, maxScore:Double): MutableMap<String, Double> {
+        val r: MutableMap<String, Double> = mutableMapOf()
+        val tails = predictTail(head, relation)
+        tails.forEach {
+            if(it.value > maxScore) {
+                return r
+            } else {
+                r[it.key]=it.value
+            }
+        }
+        return r
+         }
+
+
+        fun getEntityNdMap(): MutableMap<String, INDArray> {
+        if (entityNdMap == null) {
+            entityNdMap = id2entity.asIterable().associate { it.value to Nd4j.create(entity_vec[it.key]) }.toMutableMap()
+        }
+        return entityNdMap as MutableMap<String, INDArray>
+    }
+
+    fun getRelationNdMap(): Map<String, INDArray> {
+        if (relationNdMap == null) {
+            relationNdMap = id2relation.asIterable().associate { it.value to Nd4j.create(relation_vec[it.key]) }.toMutableMap()
+        }
+        return relationNdMap as MutableMap<String, INDArray>
+    }
+
+    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
         for (i in 0 until entities.size) {
             entity2id[entities[i]] = i
             id2entity[i] = entities[i]
         }
         entity_num = entities.size
-        //       relation2id = HashMap()
-        //       id2relation = HashMap()
         for (i in 0 until relations.size) {
             relation2id[relations[i]] = i
             id2relation[i] = relations[i]
         }
         relation_num = relations.size
 
-        //       left_entity = HashMap()
-        //       right_entity = HashMap()
-        //       fb_h = ArrayList()
-        //       fb_r = ArrayList()
-        //       fb_l = ArrayList()
         for (triple in triples) {
-            if (!left_entity.containsKey(relation2id[triple.getRight()]))
-                left_entity[relation2id[triple.getRight()]!!]= mutableMapOf()
-            if (!left_entity[relation2id[triple.right]]!!.containsKey(entity2id[triple.getLeft()])) {
-                left_entity[relation2id[triple.getRight()]]!!.set(entity2id[triple.getLeft()]!!, 0)
+            if (!left_entity.containsKey(relation2id[triple.right])) {
+                left_entity[relation2id[triple.right]!!] = mutableMapOf()
             }
-            left_entity[relation2id[triple.right]]!!.set(entity2id[triple.getLeft()]!!,
-                    left_entity[relation2id[triple.getRight()]]!!.get(entity2id[triple.getLeft()])!!+ 1)
-            if (!right_entity.containsKey(relation2id[triple.getRight()]))
-                right_entity.put(relation2id[triple.getRight()]!!, mutableMapOf())
-            if (!right_entity[relation2id[triple.getRight()]]!!.containsKey(entity2id[triple.getMiddle()])) {
-                right_entity[relation2id[triple.getRight()]]!!.set(entity2id[triple.getMiddle()]!!, 0)
+            if (!left_entity[relation2id[triple.right]]!!.containsKey(entity2id[triple.left])) {
+                left_entity[relation2id[triple.right]]!!.set(entity2id[triple.left]!!, 0)
+            }
+            left_entity[relation2id[triple.right]]!!.set(entity2id[triple.left]!!,
+                    left_entity[relation2id[triple.right]]!!.get(entity2id[triple.left])!! + 1)
+            if (!right_entity.containsKey(relation2id[triple.right]))
+                right_entity.put(relation2id[triple.right]!!, mutableMapOf())
+            if (!right_entity[relation2id[triple.right]]!!.containsKey(entity2id[triple.middle])) {
+                right_entity[relation2id[triple.right]]!!.set(entity2id[triple.middle]!!, 0)
             }
             right_entity[relation2id[triple.right]]?.put(entity2id[triple.middle]!!,
-                    right_entity[relation2id[triple.getRight()]]!!.get(entity2id[triple.getMiddle()])!! + 1)
-            add(entity2id[triple.getLeft()]!!, entity2id[triple.getMiddle()]!!, relation2id[triple.getRight()]!!)
+                    right_entity[relation2id[triple.right]]!!.get(entity2id[triple.middle])!! + 1)
+            add(entity2id[triple.left]!!, entity2id[triple.middle]!!, relation2id[triple.right]!!)
         }
-        //       left_num = HashMap()
-        //       right_num = HashMap()
+
         for (i in 0 until relation_num) {
             var sum1 = 0.0
             var sum2 = 0.0
@@ -100,8 +137,9 @@ class TransE {
             }
             right_num.put(i, sum2 / sum1)
         }
-        System.out.println("relation_num=$relation_num")
-        System.out.println("entity_num=$entity_num")
+        logger.info("relation_num=$relation_num")
+        logger.info("entity_num=$entity_num")
+        return this
     }
 
     fun run() {
@@ -123,7 +161,7 @@ class TransE {
     }
 
     private fun bfgs() {
-        System.out.println("BFGS:")
+        logger.info("BFGS:")
         res = 0.0
         val nbatches = 100
         val nepoch = 1000
@@ -157,7 +195,7 @@ class TransE {
                 relation_vec = relation_tmp
                 entity_vec = entity_tmp
             }
-            System.out.println("epoch:$epoch $res")
+            logger.info("epoch:$epoch $res")
         }
     }
 

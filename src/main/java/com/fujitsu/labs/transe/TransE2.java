@@ -19,7 +19,7 @@ import org.apache.commons.lang3.tuple.Triple;
  *
  * @author ugai
  */
-public class TransE {
+public class TransE2 {
     
     private final boolean L1_flag = true;
     private final int n = 200; // dimension
