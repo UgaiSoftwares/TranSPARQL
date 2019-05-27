@@ -4,7 +4,9 @@
 
 利用方法
 
-     java -jar transe-all.jar graph.csv exp.csv
+     git clone http://gitlab.forum.ac2.flab.fujitsu.co.jp/publicsoftware/transe.git
+     cd transe
+     java -jar build/libs/transe-all.jar graph.csv exp.csv
 
 graph.csvは
 
