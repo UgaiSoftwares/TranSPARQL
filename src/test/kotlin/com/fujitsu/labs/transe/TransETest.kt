@@ -1,12 +1,21 @@
-package com.fujitsu.labs.test1
+package com.fujitsu.labs.transe
 
+import org.apache.commons.lang3.tuple.ImmutableTriple
 import org.junit.Assert.*
 
-class HeTest {
+class TransETest {
 
     @org.junit.Test
     fun he2() {
-        val heTest = He()
-        assertEquals("11", heTest.he2("1"))
+        val transE = TransE()
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(ImmutableTriple("A", "B", "r1"),ImmutableTriple("A", "C", "r1"),ImmutableTriple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        assertEquals(4, transE.predictTail("B","r2").size)
+        assertEquals(4, transE.predictTail("B","r2", 1.0).size)
     }
 }

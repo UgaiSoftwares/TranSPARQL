@@ -5,7 +5,7 @@ import com.fujitsu.labs.transe.LoadCSV
 import com.fujitsu.labs.transe.LoadExp
 
 fun main(args: Array<String>) {
-    if(args.isNotEmpty() && !args[0].equals("") && !args[1].equals("")) {
+    if (args.isNotEmpty() && !args[0].equals("") && !args[1].equals("")) {
         val csv = LoadCSV(args[0])
         val transE = TransE()
         val entities = csv.getEntities()
@@ -27,5 +27,4 @@ fun main(args: Array<String>) {
     } else {
         println("Usage: java -jar TransE.jar graph.csv exp.csv")
     }
-
 }

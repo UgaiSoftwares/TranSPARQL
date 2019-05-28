@@ -47,7 +47,6 @@ class TransE {
     private var entityNdMap: MutableMap<String, INDArray>? = null
     private var relationNdMap: MutableMap<String, INDArray>? = null
 
-
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
@@ -75,7 +74,6 @@ class TransE {
         }
         return r
     }
-
 
     fun getEntityNdMap(): MutableMap<String, INDArray> {
         if (entityNdMap == null) {
@@ -291,5 +289,4 @@ class TransE {
         val triple = ImmutableTriple(e1, r, e2)
         ok.add(triple)
     }
-
 }
