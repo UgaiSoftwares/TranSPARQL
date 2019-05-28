@@ -69,13 +69,16 @@ val ktlintFormat by tasks.creating(JavaExec::class) {
 
 
 val dokka by tasks.getting(org.jetbrains.dokka.gradle.DokkaTask::class) {
+  outputDirectory = "$buildDir/javadoc"
+  jdkVersion = 8
+  noStdlibLink = true
+}
+
+val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) {
   outputFormat = "javadoc"
   outputDirectory = "$buildDir/javadoc"
   jdkVersion = 8
   noStdlibLink = true
-  externalDocumentationLink(delegateClosureOf<org.jetbrains.dokka.DokkaConfiguration.ExternalDocumentationLink.Builder> {
-    url = URL("file:///tmp/")
-  })
 }
 
 val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
