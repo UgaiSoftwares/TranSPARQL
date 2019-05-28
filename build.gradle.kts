@@ -16,7 +16,7 @@ dependencies {
   compile("io.github.microutils:kotlin-logging:1.6.24")
   testCompile("junit:junit:4.12")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
-  ktlintCfg("com.github.shyiko:ktlint:0.32.0")
+  ktlintCfg("com.pinterest:ktlint:0.32.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
@@ -52,7 +52,7 @@ tasks {
 
 val ktlint by tasks.creating(JavaExec::class) {
   group = "verification"
-  main = "com.github.shyiko.ktlint.Main"
+  main = "com.pinterest.ktlint.Main"
   classpath = ktlintCfg
   args("--verbose", "--reporter=plain", "--reporter=checkstyle,output=$buildDir/reports/ktlint.xml", "src/main/kotlin/**/*.kt")
 
@@ -82,7 +82,8 @@ val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) 
 }
 
 val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
-  input = files("src/main/kotlin")
+  input = files("src/main/kotlin","src/test/kotlin")
+  config = files(projectDir.resolve("detekt-config.yml"))
 }
 
 gretty {

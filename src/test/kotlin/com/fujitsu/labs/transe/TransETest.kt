@@ -1,12 +1,12 @@
-package com.fujitsu.labs.test1
+package com.fujitsu.labs.transe
 
 import org.junit.Assert.*
 
-class HeTest {
+class TransETest {
 
     @org.junit.Test
     fun he2() {
-        val heTest = He()
-        assertEquals("11", heTest.he2("1"))
+        val heTest = TransE()
+//        assertEquals("11", heTest.he2("1"))
     }
 }

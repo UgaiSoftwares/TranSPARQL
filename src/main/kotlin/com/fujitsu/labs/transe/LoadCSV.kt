@@ -69,6 +69,5 @@ class LoadCSV(fileName: String) {
     /**
      * 3つ組のリストを得る.
      */
-    fun getTriples(): List<Triple<String, String, String>> =  tripleSet.toList()
-
+    fun getTriples(): List<Triple<String, String, String>> = tripleSet.toList()
 }

@@ -14,9 +14,9 @@ import mu.KotlinLogging
  */
 class LoadExp(fileName: String) {
     private val logger = KotlinLogging.logger {}
-    private var head:String? = null
-    private var relation:String? = null
-    private var maxScore:Double? = null
+    private var head: String? = null
+    private var relation: String? = null
+    private var maxScore: Double? = null
 
     init {
         var fileReader: BufferedReader? = null
@@ -63,5 +63,4 @@ class LoadExp(fileName: String) {
      * スコアを得る.
      */
     fun getMaxScore(): Double? = maxScore
-
 }
