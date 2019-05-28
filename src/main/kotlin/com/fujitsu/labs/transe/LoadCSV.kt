@@ -7,6 +7,13 @@ import java.io.FileReader
 import java.io.IOException
 import mu.KotlinLogging
 
+/**
+ * CSVからグラフデータを読み込む.
+ *
+ * @constructor
+ * CSVのファイル名を入力として、予測モジュールの入力を作成する
+ * @param fileName ファイル名.
+ */
 class LoadCSV(fileName: String) {
     private val logger = KotlinLogging.logger {}
     private val entitySet: MutableSet<String> = mutableSetOf()
@@ -49,8 +56,19 @@ class LoadCSV(fileName: String) {
         }
     }
 
+    /**
+     * エンティティのリストを得る.
+     */
     fun getEntities(): List<String> = entitySet.toList()
+
+    /**
+     * リレーションのリストを得る.
+     */
     fun getRelations(): List<String> = relationSet.toList()
+
+    /**
+     * 3つ組のリストを得る.
+     */
     fun getTriples(): List<Triple<String, String, String>> =  tripleSet.toList()
 
 }

@@ -5,6 +5,13 @@ import java.io.FileReader
 import java.io.IOException
 import mu.KotlinLogging
 
+/**
+ * 問い合わせを記述したCSVをロードして、問い合わせデータを作成する
+ *
+ * @constructor
+ * 問い合わせを記述したCSVのファイル名を入力とする.
+ * @param fileName 問い合わせを記述したCSVのファイル名
+ */
 class LoadExp(fileName: String) {
     private val logger = KotlinLogging.logger {}
     private var head:String? = null
@@ -42,8 +49,19 @@ class LoadExp(fileName: String) {
         }
     }
 
+    /**
+     * ヘッドを得る.
+     */
     fun getHead(): String? = head
+
+    /**
+     * リレーションを得る.
+     */
     fun getRelation(): String? = relation
+
+    /**
+     * スコアを得る.
+     */
     fun getMaxScore(): Double? = maxScore
 
 }

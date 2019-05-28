@@ -12,6 +12,7 @@ import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 
 /**
+ * TransEを用いた学習、予測を行うクラス.
  * @author ugai
  */
 class TransE {
@@ -47,7 +48,9 @@ class TransE {
     private var relationNdMap: MutableMap<String, INDArray>? = null
 
 
-
+    /**
+     * ヘッドとリレーションからテールを予測するメソッド.
+     */
     fun predictTail(head: String, relation: String): MutableMap<String, Double> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
@@ -60,21 +63,21 @@ class TransE {
         return map.toList().sortedBy { it.second }.associate { it.first to it.second / max!!.value }.toMutableMap()
     }
 
-    fun predictTail(head:String, relation:String, maxScore:Double): MutableMap<String, Double> {
+    fun predictTail(head: String, relation: String, maxScore: Double): MutableMap<String, Double> {
         val r: MutableMap<String, Double> = mutableMapOf()
         val tails = predictTail(head, relation)
         tails.forEach {
-            if(it.value > maxScore) {
+            if (it.value > maxScore) {
                 return r
             } else {
-                r[it.key]=it.value
+                r[it.key] = it.value
             }
         }
         return r
-         }
+    }
 
 
-        fun getEntityNdMap(): MutableMap<String, INDArray> {
+    fun getEntityNdMap(): MutableMap<String, INDArray> {
         if (entityNdMap == null) {
             entityNdMap = id2entity.asIterable().associate { it.value to Nd4j.create(entity_vec[it.key]) }.toMutableMap()
         }
@@ -145,8 +148,8 @@ class TransE {
     fun run() {
         relation_vec = Array(relation_num) { DoubleArray(n) }
         entity_vec = Array(entity_num) { DoubleArray(n) }
-        relation_tmp = Array(relation_num) { DoubleArray(n) }
-        entity_tmp = Array(entity_num) { DoubleArray(n) }
+//        relation_tmp = Array(relation_num) { DoubleArray(n) }
+//        entity_tmp = Array(entity_num) { DoubleArray(n) }
         for (i in 0 until relation_num) {
             for (ii in 0 until n)
                 relation_vec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
@@ -174,9 +177,9 @@ class TransE {
                 for (k in 0 until batchsize) {
                     val i = rand_max(fb_h.size)
                     var j = rand_max(entity_num)
-                    var pr = 1000.0 * right_num[fb_r[i]]!! / (right_num[fb_r[i]]!! + left_num[fb_r[i]]!!)
-                    if (method == 0)
-                        pr = 500.0
+                    var pr = 500.0
+                    if (method != 0)
+                        pr = 1000.0 * right_num[fb_r[i]]!! / (right_num[fb_r[i]]!! + left_num[fb_r[i]]!!)
                     if (rand_max(1000) < pr) {
                         while (ok.contains(ImmutableTriple(fb_h[i], fb_r[i], j))) {
                             j = rand_max(entity_num)
