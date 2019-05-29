@@ -28,9 +28,9 @@ plugins {
   id("io.gitlab.arturbosch.detekt") version "1.0.0-RC14"
   id("com.github.sherter.google-java-format") version "0.8"
   id("com.github.johnrengelman.shadow") version "5.0.0"
-  id("org.gretty") version "2.3.1"
+//  id("org.gretty") version "2.3.1"
 //  checkstyle
-  war
+//  war
   jacoco
 }
 
@@ -86,9 +86,9 @@ val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
   config = files(projectDir.resolve("detekt-config.yml"))
 }
 
-gretty {
-  servletContainer = "jetty9.4"
-}
+//gretty {
+//  servletContainer = "jetty9.4"
+//}
 
 tasks.getByName<Test>("test") {
   testLogging {
