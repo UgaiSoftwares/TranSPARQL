@@ -63,7 +63,7 @@ val ktlint by tasks.creating(JavaExec::class) {
 
 val ktlintFormat by tasks.creating(JavaExec::class) {
   group = "formatting"
-  main = "com.github.shyiko.ktlint.Main"
+  main = "com.pinterest.ktlint.Main"
   classpath = ktlintCfg
   args("-F", "src/**/*.kt")
 

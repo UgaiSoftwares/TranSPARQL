@@ -3,7 +3,6 @@ package com.fujitsu.labs.transe.example
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.LoadCSV
 import com.fujitsu.labs.transe.LoadExp
-import java.util.Properties
 
 fun main(args: Array<String>) {
     if (args.isNotEmpty() && !args[0].equals("") && !args[1].equals("")) {

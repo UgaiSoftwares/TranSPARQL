@@ -33,7 +33,7 @@ class LoadExp(fileName: String) {
             val record: Array<String>? = csvReader.readNext()
             if (record != null) {
                 logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-                if(isVar(record[0])) {
+                if (isVar(record[0])) {
                     val variable = parseVar(record[0])
                     head = variable.first
                     maxScore = variable.second.toDouble()
@@ -41,7 +41,7 @@ class LoadExp(fileName: String) {
                     relation = record[1]
                     tail = record[2]
                 }
-                if(isVar(record[1])) {
+                if (isVar(record[1])) {
                     val variable = parseVar(record[1])
                     relation = variable.first
                     maxScore = variable.second.toDouble()
@@ -49,7 +49,7 @@ class LoadExp(fileName: String) {
                     head = record[0]
                     tail = record[2]
                 }
-                if(isVar(record[2])) {
+                if (isVar(record[2])) {
                     val variable = parseVar(record[2])
                     tail = variable.first
                     maxScore = variable.second.toDouble()
@@ -57,9 +57,9 @@ class LoadExp(fileName: String) {
                     head = record[0]
                     relation = record[1]
                 }
-             }
+            }
             csvReader.close()
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             logger.error("Reading CSV Error!")
             e.printStackTrace()
         } finally {
@@ -93,8 +93,8 @@ class LoadExp(fileName: String) {
 
     private fun isVar(str: String): Boolean = str.startsWith("?")
 
-    fun parseVar(str: String) : Pair<String, String> {
-        val regex = """\s*\?(\S*)\s*\(([0-9.]+)\)\s*""".toRegex()
+    fun parseVar(str: String): Pair<String, String> {
+        val regex = """\s*\?\?(\S*)\s*\(([0-9.-]+)\)\s*""".toRegex()
         val result = regex.matchEntire(str)
         return Pair(result!!.groupValues[1], result.groupValues[2])
     }

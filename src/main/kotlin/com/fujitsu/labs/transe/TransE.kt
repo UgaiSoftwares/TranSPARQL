@@ -21,7 +21,7 @@ class TransE {
 
     private val logger = KotlinLogging.logger {}
     private val l1Flag: Boolean
-    private val n: Int  // dimension
+    private val n: Int // dimension
     private val method: Int
     private val rate: Double
     private val margin: Double
@@ -60,12 +60,12 @@ class TransE {
         logger.debug(property.toString())
     }
 
-    fun predict(head:String, relation:String, tail:String, location:String, score:Double): MutableMap<String, Double>{
-        if(location.equals("tail")) {
+    fun predict(head: String, relation: String, tail: String, location: String, score: Double): MutableMap<String, Double> {
+        if (location.equals("tail")) {
             return predictTail(head, relation, score)
-        } else if(location.equals("relation")) {
+        } else if (location.equals("relation")) {
             return predictRelation(head, tail, score)
-        } else if(location.equals("head")) {
+        } else if (location.equals("head")) {
             return predictHead(relation, tail, score)
         } else {
             return mutableMapOf()
@@ -82,7 +82,7 @@ class TransE {
         val vecR1 = entityMap[tail]
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map = relationMap.asIterable().associate { it.key to Transforms.cosineSim(vecC,relationMap[it.key]!!) }
+        val map = relationMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, relationMap[it.key]!!) }
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
     }
 
@@ -96,7 +96,7 @@ class TransE {
         val vecR1 = entityMap[tail]
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC,entityMap[it.key]!!) }
+        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, entityMap[it.key]!!) }
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
     }
 
@@ -110,7 +110,7 @@ class TransE {
         val vecR1 = relationMap[relation]
         //    val r = vecA + vecR1
         val vecC = vecA!!.add(vecR1)
-        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC,entityMap[it.key]!!) }
+        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, entityMap[it.key]!!) }
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
     }
 

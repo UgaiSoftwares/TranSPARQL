@@ -12,13 +12,13 @@ class TransETest {
         assertEquals(4, entities.size)
         val relations = listOf("r1", "r2")
         assertEquals(2, relations.size)
-        val triples = listOf(ImmutableTriple("A", "B", "r1"),ImmutableTriple("A", "C", "r1"),ImmutableTriple("A", "D", "r2"))
+        val triples = listOf(ImmutableTriple("A", "B", "r1"), ImmutableTriple("A", "C", "r1"), ImmutableTriple("A", "D", "r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
-        assertEquals(4, transE.predictTail0("A","r2").size)
-        println(transE.predictTail0("A","r2"))
-        assertEquals(1, transE.predictTail("A","r2", 0.7).size)
-        println(transE.predictTail("A","r2", 0.7))
+        assertEquals(4, transE.predictTail0("A", "r2").size)
+        println(transE.predictTail0("A", "r2"))
+        assertEquals(1, transE.predictTail("A", "r2", 0.7).size)
+        println(transE.predictTail("A", "r2", 0.7))
     }
 
     @org.junit.Test
@@ -28,9 +28,9 @@ class TransETest {
         println(exp.getVar())
         println(exp.getTail())
         println(exp.getMaxScore())
-        val result = exp.parseVar("  ?afo    (0.5)  ")
+        val result = exp.parseVar("  ??afo    (0.5)  ")
         println(result.first + ":" + result.second)
-     }
+    }
 
     @org.junit.Test
     fun test1() {
