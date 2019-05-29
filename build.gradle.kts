@@ -9,7 +9,7 @@ repositories {
 val ktlintCfg by configurations.creating
 
 dependencies {
-  compile(kotlin("stdlib"))
+  compile(kotlin("stdlib-jdk8"))
   compile("org.apache.commons:commons-lang3:3.9")
   compile("org.nd4j:nd4j-native-platform:0.9.1")
   compile("com.opencsv:opencsv:4.6")

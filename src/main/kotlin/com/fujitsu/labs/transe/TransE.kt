@@ -37,7 +37,7 @@ class TransE {
     private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
     private val rightNum: MutableMap<Int, Double?> = mutableMapOf()
     private val ok: MutableSet<Triple<Int, Int, Int>> = mutableSetOf()
-    private var res: Double = 0.toDouble()
+    private var res: Double = 0.0
     private val fbH: MutableList<Int> = mutableListOf()
     private val fbL: MutableList<Int> = mutableListOf()
     private val fbR: MutableList<Int> = mutableListOf()
