@@ -17,7 +17,7 @@ fun main(args: Array<String>) {
         println(exp.getHead())
         if (exp.getHead() != null && exp.getRelation() != null) {
             if (exp.getMaxScore() == null) {
-                val tails = transE.predictTail(exp.getHead()!!, exp.getRelation()!!)
+                val tails = transE.predictTail0(exp.getHead()!!, exp.getRelation()!!)
                 println(tails)
             } else {
                 val tails = transE.predictTail(exp.getHead()!!, exp.getRelation()!!, exp.getMaxScore()!!)
