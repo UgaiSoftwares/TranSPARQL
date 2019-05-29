@@ -9,7 +9,7 @@ repositories {
 val ktlintCfg by configurations.creating
 
 dependencies {
-  compile(kotlin("stdlib"))
+  compile(kotlin("stdlib-jdk8"))
   compile("org.apache.commons:commons-lang3:3.9")
   compile("org.nd4j:nd4j-native-platform:0.9.1")
   compile("com.opencsv:opencsv:4.6")
@@ -37,7 +37,7 @@ plugins {
 }
 
 application {
-  mainClassName = "com.fujitsu.labs.transe.example.Exampke1Kt"
+  mainClassName = "com.fujitsu.labs.transe.example.Example1Kt"
 }
 
 tasks {
@@ -116,3 +116,6 @@ tasks.withType<JacocoReport> {
   setClassDirectories(files(listOf("build/classes/kotlin/main")))
   //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
 }
+
+val compileKotlin: org.jetbrains.kotlin.gradle.tasks.KotlinCompile by tasks
+compileKotlin.kotlinOptions.jvmTarget = "1.8"
