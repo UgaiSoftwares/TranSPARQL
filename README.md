@@ -30,6 +30,6 @@ exp.csvは
     SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
     {B=0.5301074046047268, C=0.8997991546433991, A=0.9430130984284394}
 
-scoreは距離の誤差を正規化したものなので小さいほど、順位が上になる
+スコアの大きい順にノード名とスコアを表示する
 
 動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
