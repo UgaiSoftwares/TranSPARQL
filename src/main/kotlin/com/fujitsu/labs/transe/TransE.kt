@@ -26,6 +26,12 @@ class TransE {
     private val rate: Double
     private val margin: Double
 
+    /**
+     *  学習がヘッドのエンティティの数/nbatches 回動くので, エンティティの数が少ない場合は nbatches も小さくする
+     */
+    private val nbatches: Int
+    private val nepoch: Int
+
     private var relationNum: Int = 0
     private var entityNum: Int = 0
     private val relation2id: MutableMap<String, Int> = mutableMapOf()
@@ -57,6 +63,8 @@ class TransE {
         margin = property.getProperty("margin").toDouble()
         n = property.getProperty("n").toInt()
         l1Flag = property.getProperty("l1Flag").toBoolean()
+        nbatches = property.getProperty("nbatches").toInt()
+        nepoch = property.getProperty("nepoch").toInt()
         logger.debug(property.toString())
     }
 
@@ -262,9 +270,8 @@ class TransE {
     private fun bfgs() {
         logger.info("BFGS:")
         res = 0.0
-        val nbatches = 100
-        val nepoch = 1000
         val batchsize = fbH.size / nbatches
+        logger.debug("batchsize: $batchsize")
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {

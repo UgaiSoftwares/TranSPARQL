@@ -18,7 +18,7 @@ class TransETest {
         assertEquals(4, transE.predictTail0("A", "r2").size)
         println(transE.predictTail0("A", "r2"))
         assertEquals(1, transE.predictTail("A", "r2", 0.7).size)
-        println(transE.predictTail("A", "r2", 0.7))
+        println(transE.predictTail("A", "r1", -2.0))
     }
 
     @org.junit.Test
