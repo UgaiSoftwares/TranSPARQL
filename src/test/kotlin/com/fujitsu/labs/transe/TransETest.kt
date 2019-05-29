@@ -15,7 +15,9 @@ class TransETest {
         val triples = listOf(ImmutableTriple("A", "B", "r1"),ImmutableTriple("A", "C", "r1"),ImmutableTriple("A", "D", "r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
-        assertEquals(4, transE.predictTail("B","r2").size)
-        assertEquals(4, transE.predictTail("B","r2", 1.0).size)
+        assertEquals(4, transE.predictTail0("A","r2").size)
+        println(transE.predictTail0("A","r2"))
+        assertEquals(1, transE.predictTail("A","r2", 0.7).size)
+        println(transE.predictTail("A","r2", 0.7))
     }
 }

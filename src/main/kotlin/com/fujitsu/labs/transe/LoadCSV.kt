@@ -43,7 +43,7 @@ class LoadCSV(fileName: String) {
             }
 
             csvReader.close()
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             logger.error("Reading CSV Error!")
             e.printStackTrace()
         } finally {

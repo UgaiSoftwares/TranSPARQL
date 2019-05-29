@@ -14,6 +14,8 @@ dependencies {
   compile("org.nd4j:nd4j-native-platform:0.9.1")
   compile("com.opencsv:opencsv:4.6")
   compile("io.github.microutils:kotlin-logging:1.6.24")
+  compile("org.slf4j:slf4j-api:1.7.26")
+  compile("org.slf4j:slf4j-log4j12:1.7.26")
   testCompile("junit:junit:4.12")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
   ktlintCfg("com.pinterest:ktlint:0.32.0")
