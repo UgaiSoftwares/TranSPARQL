@@ -20,4 +20,30 @@ class TransETest {
         assertEquals(1, transE.predictTail("A","r2", 0.7).size)
         println(transE.predictTail("A","r2", 0.7))
     }
+
+    @org.junit.Test
+    fun exp() {
+        val exp = LoadExp("exp.csv")
+        println(exp.getHead())
+        println(exp.getVar())
+        println(exp.getTail())
+        println(exp.getMaxScore())
+        val result = exp.parseVar("  ?afo    (0.5)  ")
+        println(result.first + ":" + result.second)
+     }
+
+    @org.junit.Test
+    fun test1() {
+        val csv = LoadCSV("graph.csv")
+        val transE = TransE()
+        val entities = csv.getEntities()
+        val relations = csv.getRelations()
+        val triples = csv.getTriples()
+        transE.prepare(entities, relations, triples)
+        transE.run()
+        val exp = LoadExp("exp.csv")
+        println(transE.predict(exp.getHead()!!, exp.getRelation()!!, exp.getTail()!!, exp.getVar(), exp.getMaxScore()!!))
+        println(transE.predict(exp.getHead()!!, exp.getRelation()!!, "D", "relation", exp.getMaxScore()!!))
+        println(transE.predict(exp.getHead()!!, exp.getRelation()!!, "D", "head", exp.getMaxScore()!!))
+    }
 }

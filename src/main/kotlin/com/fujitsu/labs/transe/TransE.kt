@@ -60,6 +60,46 @@ class TransE {
         logger.debug(property.toString())
     }
 
+    fun predict(head:String, relation:String, tail:String, location:String, score:Double): MutableMap<String, Double>{
+        if(location.equals("tail")) {
+            return predictTail(head, relation, score)
+        } else if(location.equals("relation")) {
+            return predictRelation(head, tail, score)
+        } else if(location.equals("head")) {
+            return predictHead(relation, tail, score)
+        } else {
+            return mutableMapOf()
+        }
+    }
+
+    /**
+     * ヘッドとテールからリレーションを予測するメソッド.
+     */
+    fun predictRelation0(head: String, tail: String): MutableMap<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecA = entityMap[head]
+        val vecR1 = entityMap[tail]
+        //    val r = vecA + vecR1
+        val vecC = vecR1!!.sub(vecA)
+        val map = relationMap.asIterable().associate { it.key to Transforms.cosineSim(vecC,relationMap[it.key]!!) }
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
+    }
+
+    /**
+     * リレーションとテールからヘッドを予測するメソッド.
+     */
+    fun predictHead0(relation: String, tail: String): MutableMap<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecA = relationMap[relation]
+        val vecR1 = entityMap[tail]
+        //    val r = vecA + vecR1
+        val vecC = vecR1!!.sub(vecA)
+        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC,entityMap[it.key]!!) }
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
+    }
+
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
@@ -90,6 +130,40 @@ class TransE {
         val r: MutableMap<String, Double> = mutableMapOf()
         val tails = predictTail0(head, relation)
         tails.forEach {
+            if (it.value <= minScore) {
+                return r
+            } else {
+                r[it.key] = it.value
+            }
+        }
+        return r
+    }
+
+    /**
+     * ヘッドとテールからリレーションを予測するメソッド.
+     * @param minScore コサイン類似度がminScoreより大きい場合に出力
+     */
+    fun predictRelation(head: String, tail: String, minScore: Double): MutableMap<String, Double> {
+        val r: MutableMap<String, Double> = mutableMapOf()
+        val heads = predictRelation0(head, tail)
+        heads.forEach {
+            if (it.value <= minScore) {
+                return r
+            } else {
+                r[it.key] = it.value
+            }
+        }
+        return r
+    }
+
+    /**
+     * ヘッドとリレーションからテールを予測するメソッド.
+     * @param minScore コサイン類似度がminScoreより大きい場合に出力
+     */
+    fun predictHead(relation: String, tail: String, minScore: Double): MutableMap<String, Double> {
+        val r: MutableMap<String, Double> = mutableMapOf()
+        val heads = predictHead0(relation, tail)
+        heads.forEach {
             if (it.value <= minScore) {
                 return r
             } else {

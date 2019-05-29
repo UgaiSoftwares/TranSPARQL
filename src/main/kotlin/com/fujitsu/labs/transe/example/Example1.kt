@@ -6,10 +6,6 @@ import com.fujitsu.labs.transe.LoadExp
 import java.util.Properties
 
 fun main(args: Array<String>) {
-    val property = Properties()
-    property.load(ClassLoader.getSystemResource("params.properties").openStream())
-    println(property)
-    println(property.getProperty("rate"))
     if (args.isNotEmpty() && !args[0].equals("") && !args[1].equals("")) {
         val csv = LoadCSV(args[0])
         val transE = TransE()
@@ -19,16 +15,7 @@ fun main(args: Array<String>) {
         transE.prepare(entities, relations, triples)
         transE.run()
         val exp = LoadExp(args[1])
-        println(exp.getHead())
-        if (exp.getHead() != null && exp.getRelation() != null) {
-            if (exp.getMaxScore() == null) {
-                val tails = transE.predictTail0(exp.getHead()!!, exp.getRelation()!!)
-                println(tails)
-            } else {
-                val tails = transE.predictTail(exp.getHead()!!, exp.getRelation()!!, exp.getMaxScore()!!)
-                println(tails)
-            }
-        }
+        println(transE.predict(exp.getHead()!!, exp.getRelation()!!, exp.getTail()!!, exp.getVar(), exp.getMaxScore()!!))
     } else {
         println("Usage: java -jar TransE.jar graph.csv exp.csv")
     }
