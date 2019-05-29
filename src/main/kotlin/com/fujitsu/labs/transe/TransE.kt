@@ -11,6 +11,7 @@ import org.apache.commons.lang3.tuple.Triple
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.ops.transforms.Transforms
 import org.nd4j.linalg.factory.Nd4j
+import java.util.Properties
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -19,11 +20,11 @@ import org.nd4j.linalg.factory.Nd4j
 class TransE {
 
     private val logger = KotlinLogging.logger {}
-    private val l1Flag = true
-    private val n = 200 // dimension
-    private val method = 0
-    private val rate = 0.001
-    private val margin = 1.0
+    private val l1Flag: Boolean
+    private val n: Int  // dimension
+    private val method: Int
+    private val rate: Double
+    private val margin: Double
 
     private var relationNum: Int = 0
     private var entityNum: Int = 0
@@ -47,6 +48,17 @@ class TransE {
     private var entityTmp: Array<DoubleArray> = arrayOf()
     private var entityNdMap: MutableMap<String, INDArray>? = null
     private var relationNdMap: MutableMap<String, INDArray>? = null
+
+    init {
+        val property = Properties()
+        property.load(ClassLoader.getSystemResource("params.properties").openStream())
+        rate = property.getProperty("rate").toDouble()
+        method = property.getProperty("method").toInt()
+        margin = property.getProperty("margin").toDouble()
+        n = property.getProperty("n").toInt()
+        l1Flag = property.getProperty("l1Flag").toBoolean()
+        logger.debug(property.toString())
+    }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
