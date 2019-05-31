@@ -39,6 +39,13 @@ class TransETest {
     }
 
     @org.junit.Test
+    fun rdfTest() {
+        val csv = LoadCSV("graph.csv")
+        csv.getModel().write(System.out, "TURTLE")
+    }
+
+
+    @org.junit.Test
     fun test1() {
         val csv = LoadCSV("graph.csv")
         val transE = TransE()

@@ -13,6 +13,8 @@ dependencies {
   compile("org.apache.commons:commons-lang3:3.9")
   compile("org.nd4j:nd4j-native-platform:0.9.1")
   compile("com.opencsv:opencsv:4.6")
+  compile("org.apache.jena:jena-core:3.11.0")
+  compile("org.apache.jena:jena-arq:3.11.0")
   compile("io.github.microutils:kotlin-logging:1.6.24")
   compile("org.slf4j:slf4j-api:1.7.26")
   compile("org.slf4j:slf4j-log4j12:1.7.26")

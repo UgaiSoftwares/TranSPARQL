@@ -6,6 +6,8 @@ import java.io.BufferedReader
 import java.io.FileReader
 import java.io.IOException
 import mu.KotlinLogging
+import org.apache.jena.rdf.model.ModelFactory
+import org.apache.jena.rdf.model.Model
 
 /**
  * CSVからグラフデータを読み込む.
@@ -19,6 +21,7 @@ class LoadCSV(fileName: String) {
     private val entitySet: MutableSet<String> = mutableSetOf()
     private val relationSet: MutableSet<String> = mutableSetOf()
     private val tripleSet: MutableSet<Triple<String, String, String>> = mutableSetOf()
+    private val model: Model = ModelFactory.createDefaultModel()
 
     init {
         var fileReader: BufferedReader? = null
@@ -39,6 +42,20 @@ class LoadCSV(fileName: String) {
                 entitySet.add(record[2])
                 relationSet.add(record[1])
                 tripleSet.add(ImmutableTriple(record[0], record[2], record[1]))
+                var head = record[0]
+                if(!head.startsWith("http")) {
+                    head = "http://ex.com/" + head
+                }
+                var relation = record[1]
+                if(!relation.startsWith("http")) {
+                    relation = "http://ex.com/" + relation
+                }
+                var tail = record[2]
+                if(!tail.startsWith("http")) {
+                    tail = "http://ex.com/" + tail
+                }
+
+                model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
                 record = csvReader.readNext()
             }
 
@@ -70,4 +87,9 @@ class LoadCSV(fileName: String) {
      * 3つ組のリストを得る.
      */
     fun getTriples(): List<Triple<String, String, String>> = tripleSet.toList()
+
+    /**
+     * RDFのモデルを得る.
+     */
+    fun getModel(): Model = model
 }
