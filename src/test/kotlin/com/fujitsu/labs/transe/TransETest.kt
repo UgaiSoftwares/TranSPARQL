@@ -33,6 +33,12 @@ class TransETest {
     }
 
     @org.junit.Test
+    fun queryTest() {
+        val query = LoadQuery("query.csv")
+        println(query.getQueryString())
+    }
+
+    @org.junit.Test
     fun test1() {
         val csv = LoadCSV("graph.csv")
         val transE = TransE()

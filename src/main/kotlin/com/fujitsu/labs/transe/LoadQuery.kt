@@ -12,6 +12,7 @@ class LoadQuery(fileName:String) {
     private var tail: String? = null
     private var maxScore: Double? = null
     private var varLocation = "head"
+    private var queryString = ""
 
     init {
         var fileReader: BufferedReader? = null
@@ -29,32 +30,57 @@ class LoadQuery(fileName:String) {
                 if (isVar(record[0])) {
                     val variable = parseVar(record[0])
                     head = variable.first
-                    maxScore = variable.second.toDouble()
-                    varLocation = "head"
                     relation = record[1]
+                    if(!relation!!.startsWith("http")) {
+                        relation += "ex:"
+                    }
                     tail = record[2]
+                    if(!tail!!.startsWith("http")) {
+                        tail += "ex:"
+                    }
+                    queryString = queryString + "?${head} ${relation} ${tail} .\n"
                 } else if (isVar(record[1])) {
                     val variable = parseVar(record[1])
                     relation = variable.first
-                    maxScore = variable.second.toDouble()
-                    varLocation = "relation"
                     head = record[0]
+                    if(!head!!.startsWith("http")) {
+                        head = "ex:" + head
+                    }
                     tail = record[2]
+                    if(!tail!!.startsWith("http")) {
+                        tail = "ex:" + tail
+                    }
+                    queryString = queryString +  "${head} ?${relation} ${tail} .\n"
                 } else if (isVar(record[2])) {
                     val variable = parseVar(record[2])
                     tail = variable.first
-                    maxScore = variable.second.toDouble()
-                    varLocation = "tail"
                     head = record[0]
+                    if(!head!!.startsWith("http")) {
+                        head = "ex:" + head
+                    }
                     relation = record[1]
+                    if(!relation!!.startsWith("http")) {
+                        relation = "ex:" + relation
+                    }
+                    queryString = queryString +  "${head} ${relation} ?${tail} .\n"
                 } else {
                     head = record[0]
                     if(!isVar0(head!!) && !head!!.startsWith("http")) {
-                        head
+                        head = "ex:" + head
                     }
+                    relation = record[1]
+                    if(!isVar0(relation!!) && !relation!!.startsWith("http")) {
+                        relation = "ex:" + relation
+                    }
+                    tail = record[2]
+                    if(!isVar0(tail!!) && !tail!!.startsWith("http")) {
+                        tail = "ex:" + tail
+                    }
+                    queryString = queryString +  "${head} ${relation} ${tail} .\n"
                 }
                 record = csvReader.readNext()
             }
+            queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n ${queryString}}"
             csvReader.close()
         } catch (e: IOException) {
             logger.error("Reading CSV Error!")
@@ -73,10 +99,12 @@ class LoadQuery(fileName:String) {
 
     private fun isVar0(str: String): Boolean = str.startsWith("?")
 
-    fun parseVar(str: String): Pair<String, String> {
+    private fun parseVar(str: String): Pair<String, String> {
         val regex = """\s*\?\?(\S*)\s*\(([0-9.-]+)\)\s*""".toRegex()
         val result = regex.matchEntire(str)
         return Pair(result!!.groupValues[1], result.groupValues[2])
     }
+
+    fun getQueryString() = queryString
 
 }
