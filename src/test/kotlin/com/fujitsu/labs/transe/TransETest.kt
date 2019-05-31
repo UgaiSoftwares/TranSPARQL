@@ -78,39 +78,19 @@ class TransETest {
         transE.prepare(entities, relations, triples)
         transE.run()
         val exps = queryObject.getExps()
-        val predictMap = exps.map{ exp -> exp.valName to transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score) }.toMap()
-         println(predictMap)
         val model = csv.getModel()
-        exps.forEach { exp ->
-            if (exp.varLocation.equals("tail")) {
-                var head = exp.head
-                if (!head.startsWith("http")) {
-                    head = "http://ex.com/" + head
-                }
-                var relation = exp.relation
-                if (!relation.startsWith("http")) {
-                    relation = "http://ex.com/" + relation
-                }
-                predictMap[exp.valName]!!.forEach {
-                    var tail = it.key
-                    if (!tail.startsWith("http")) {
-                        tail = "http://ex.com/" + tail
-                    }
-                    model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
-                }
-            }
-        }
+        val extendedModel = ExtendedModel(transE, model, exps)
         model.write(System.out, "TURTLE")
 
         println(queryObject.getQueryString())
         val query = QueryFactory.create(queryObject.getQueryString())
 
-        val qexec = QueryExecutionFactory.create(query, model)
+        val qexec = QueryExecutionFactory.create(query, extendedModel.model)
         val resultSet = qexec.execSelect()
         ResultSetFormatter.out(System.out,resultSet, query)
         exps.forEach { exp ->
             print("Score of " + exp.valName + " = ")
-            println(predictMap[exp.valName])
+            println(extendedModel.predictMap[exp.valName])
         }
     }
 }

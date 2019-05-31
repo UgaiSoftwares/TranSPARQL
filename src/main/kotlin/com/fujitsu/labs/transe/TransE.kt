@@ -386,4 +386,5 @@ class TransE {
         fbL.add(e2)
         ok.add(ImmutableTriple(e1, r, e2))
     }
+
 }

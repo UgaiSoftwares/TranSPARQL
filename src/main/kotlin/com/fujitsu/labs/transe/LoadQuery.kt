@@ -5,6 +5,9 @@ import java.io.FileReader
 import java.io.IOException
 import mu.KotlinLogging
 
+/**
+ * CSVからQueryを読み込んで SPARQLの構文を生成する..
+ */
 class LoadQuery(fileName:String) {
     private val logger = KotlinLogging.logger {}
     private var head: String? = null
@@ -31,11 +34,11 @@ class LoadQuery(fileName:String) {
                     head = variable.first
                     relation = record[1]
                     if(!relation!!.startsWith("http")) {
-                        relation += "ex:"
+                        relation = "ex:" + relation
                     }
                     tail = record[2]
                     if(!tail!!.startsWith("http")) {
-                        tail += "ex:"
+                        tail = "ex:" + tail
                     }
                     expList.add(Exp(head!!,record[1],record[2],head!!, "head", variable.second.toDouble()))
                     queryString = queryString + "?${head} ${relation} ${tail} .\n"
