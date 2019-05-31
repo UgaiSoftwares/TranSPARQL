@@ -10,9 +10,8 @@ class LoadQuery(fileName:String) {
     private var head: String? = null
     private var relation: String? = null
     private var tail: String? = null
-    private var maxScore: Double? = null
-    private var varLocation = "head"
     private var queryString = ""
+    private val expList: MutableList<Exp> = mutableListOf()
 
     init {
         var fileReader: BufferedReader? = null
@@ -38,6 +37,7 @@ class LoadQuery(fileName:String) {
                     if(!tail!!.startsWith("http")) {
                         tail += "ex:"
                     }
+                    expList.add(Exp(head!!,record[1],record[2],head!!, "head", variable.second.toDouble()))
                     queryString = queryString + "?${head} ${relation} ${tail} .\n"
                 } else if (isVar(record[1])) {
                     val variable = parseVar(record[1])
@@ -50,6 +50,7 @@ class LoadQuery(fileName:String) {
                     if(!tail!!.startsWith("http")) {
                         tail = "ex:" + tail
                     }
+                    expList.add(Exp(record[0],relation!!,record[2],relation!!, "relation", variable.second.toDouble()))
                     queryString = queryString +  "${head} ?${relation} ${tail} .\n"
                 } else if (isVar(record[2])) {
                     val variable = parseVar(record[2])
@@ -62,6 +63,7 @@ class LoadQuery(fileName:String) {
                     if(!relation!!.startsWith("http")) {
                         relation = "ex:" + relation
                     }
+                    expList.add(Exp(record[0],record[1],tail!!,tail!!, "tail", variable.second.toDouble()))
                     queryString = queryString +  "${head} ${relation} ?${tail} .\n"
                 } else {
                     head = record[0]
@@ -106,5 +108,7 @@ class LoadQuery(fileName:String) {
     }
 
     fun getQueryString() = queryString
+
+    fun getExps() = expList
 
 }

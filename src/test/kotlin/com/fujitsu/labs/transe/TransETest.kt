@@ -40,6 +40,7 @@ class TransETest {
     fun queryTest() {
         val query = LoadQuery("query.csv")
         println(query.getQueryString())
+        println(query.getExps())
     }
 
     @org.junit.Test
@@ -58,10 +59,12 @@ class TransETest {
         val triples = csv.getTriples()
         transE.prepare(entities, relations, triples)
         transE.run()
-        val exp = LoadExp("exp.csv")
-        println(transE.predict(exp.getHead()!!, exp.getRelation()!!, exp.getTail()!!, exp.getVar(), exp.getMaxScore()!!))
-        println(transE.predict(exp.getHead()!!, exp.getRelation()!!, "D", "relation", exp.getMaxScore()!!))
-        println(transE.predict(exp.getHead()!!, exp.getRelation()!!, "D", "head", exp.getMaxScore()!!))
+        val query = LoadQuery("query.csv")
+        val exp = query.getExps()[0]
+        println(exp)
+        println(transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
+        println(transE.predict(exp.head, exp.relation, "D", "relation", exp.score))
+        println(transE.predict(exp.head, exp.relation, "D", "head", exp.score))
     }
 
     @org.junit.Test
@@ -71,38 +74,43 @@ class TransETest {
         val entities = csv.getEntities()
         val relations = csv.getRelations()
         val triples = csv.getTriples()
+        val queryObject = LoadQuery("query.csv")
         transE.prepare(entities, relations, triples)
         transE.run()
-        val exp = LoadExp("exp.csv")
-        val predict = transE.predict(exp.getHead()!!, exp.getRelation()!!, exp.getTail()!!, exp.getVar(), exp.getMaxScore()!!)
-        println(predict)
+        val exps = queryObject.getExps()
+        val predictMap = exps.map{ exp -> exp.valName to transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score) }.toMap()
+         println(predictMap)
         val model = csv.getModel()
-        if(exp.getVar().equals("tail")) {
-            var head = exp.getHead()!!
-            if(!head.startsWith("http")) {
-                head = "http://ex.com/" + head
-            }
-            var relation = exp.getRelation()!!
-            if(!relation.startsWith("http")) {
-                relation = "http://ex.com/" + relation
-            }
-            predict.iterator().forEach {
-                var tail = it.key
-                if(!tail.startsWith("http")) {
-                    tail = "http://ex.com/" + tail
+        exps.forEach { exp ->
+            if (exp.varLocation.equals("tail")) {
+                var head = exp.head
+                if (!head.startsWith("http")) {
+                    head = "http://ex.com/" + head
                 }
-                model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
+                var relation = exp.relation
+                if (!relation.startsWith("http")) {
+                    relation = "http://ex.com/" + relation
+                }
+                predictMap[exp.valName]!!.forEach {
+                    var tail = it.key
+                    if (!tail.startsWith("http")) {
+                        tail = "http://ex.com/" + tail
+                    }
+                    model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
+                }
             }
         }
         model.write(System.out, "TURTLE")
-        val queryObject = LoadQuery("query.csv")
+
         println(queryObject.getQueryString())
         val query = QueryFactory.create(queryObject.getQueryString())
 
         val qexec = QueryExecutionFactory.create(query, model)
         val resultSet = qexec.execSelect()
         ResultSetFormatter.out(System.out,resultSet, query)
-        print("Score of " + exp.getTail() + " = ")
-        println(predict)
+        exps.forEach { exp ->
+            print("Score of " + exp.valName + " = ")
+            println(predictMap[exp.valName])
+        }
     }
 }
