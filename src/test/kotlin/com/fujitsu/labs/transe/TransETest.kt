@@ -6,7 +6,6 @@ import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
 
-
 class TransETest {
 
     @org.junit.Test
@@ -49,7 +48,6 @@ class TransETest {
         csv.getModel().write(System.out, "TURTLE")
     }
 
-
     @org.junit.Test
     fun test1() {
         val csv = LoadCSV("graph.csv")
@@ -87,7 +85,7 @@ class TransETest {
 
         val qexec = QueryExecutionFactory.create(query, extendedModel.model)
         val resultSet = qexec.execSelect()
-        ResultSetFormatter.out(System.out,resultSet, query)
+        ResultSetFormatter.out(System.out, resultSet, query)
         exps.forEach { exp ->
             print("Score of " + exp.valName + " = ")
             println(extendedModel.predictMap[exp.valName])

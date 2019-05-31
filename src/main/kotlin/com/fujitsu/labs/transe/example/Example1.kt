@@ -28,7 +28,7 @@ fun main(args: Array<String>) {
         logger.debug("Start Query Execution...")
         val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
         logger.debug("End Query Execution...")
-        ResultSetFormatter.out(System.out,resultSet, query)
+        ResultSetFormatter.out(System.out, resultSet, query)
         exps.forEach { exp ->
             print("Score of " + exp.valName + " = ")
             println(extendedModel.predictMap[exp.valName])

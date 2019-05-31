@@ -43,15 +43,15 @@ class LoadCSV(fileName: String) {
                 relationSet.add(record[1])
                 tripleSet.add(ImmutableTriple(record[0], record[2], record[1]))
                 var head = record[0]
-                if(!head.startsWith("http")) {
+                if (!head.startsWith("http")) {
                     head = "http://ex.com/" + head
                 }
                 var relation = record[1]
-                if(!relation.startsWith("http")) {
+                if (!relation.startsWith("http")) {
                     relation = "http://ex.com/" + relation
                 }
                 var tail = record[2]
-                if(!tail.startsWith("http")) {
+                if (!tail.startsWith("http")) {
                     tail = "http://ex.com/" + tail
                 }
 

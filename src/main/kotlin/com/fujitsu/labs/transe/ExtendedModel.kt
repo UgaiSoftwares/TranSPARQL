@@ -6,12 +6,12 @@ import org.apache.jena.rdf.model.Model
 /**
  * 予測結果で拡張したRDFモデル.
  */
-class ExtendedModel (transE: TransE, val model: Model, expList: MutableList<Exp>){
+class ExtendedModel(transE: TransE, val model: Model, expList: MutableList<Exp>) {
     private val logger = KotlinLogging.logger {}
     val predictMap: Map<String, MutableMap<String, Double>>
     init {
         logger.debug("Start Predictions...")
-        predictMap = expList.map{ exp -> exp.valName to transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score) }.toMap()
+        predictMap = expList.map { exp -> exp.valName to transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score) }.toMap()
         logger.debug("End Predictions...")
         expList.forEach { exp ->
             if (exp.varLocation.equals("tail")) {
@@ -65,5 +65,4 @@ class ExtendedModel (transE: TransE, val model: Model, expList: MutableList<Exp>
             }
         }
     }
-
 }
