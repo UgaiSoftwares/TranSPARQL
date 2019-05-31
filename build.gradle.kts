@@ -1,8 +1,8 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.jvm.tasks.Jar
 import java.net.URL
 
 repositories {
-  jcenter()
   mavenCentral()
 }
 
@@ -53,6 +53,7 @@ tasks {
     }
   }
 }
+
 
 val ktlint by tasks.creating(JavaExec::class) {
   group = "verification"
