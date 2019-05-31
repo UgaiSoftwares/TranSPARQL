@@ -14,15 +14,17 @@ graph.csvは
 
 の列
 
-exp.csvは
+query.csvは
 
      head,relation,tail
 
-の1行。head,relation,tailのどれか一つを予測する変数にする。変数は ??で始め、（）でスコアをつける。例えば
+の列。予測する変数は ??で始め、（）でスコアをつける。例えば
 
-    A,r2,??TAIL(0.7)
-    
-でA,r2につながるテールを予測する. 変数は必ず()でスコアをつける。スコアはコサイン距離なので -1.0から1.0の範囲で指定する。45度で0.7くらい。
+    C,r2,??TAIL(-1.1)
+    ?TAIL,r3,?D
+    ??D(-1.1),r2,A
+
+でC,r2につながるテールを予測し、さらにそこからr3を通して, r2,AにつながるDを予測する. 予測する変数は必ず()でスコアをつける。スコアはコサイン距離なので -1.0から1.0の範囲で指定する。45度で0.7くらい。
 
     java -jar transe-all.jar graph.csv query.csv
     SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
