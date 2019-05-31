@@ -1,5 +1,7 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import org.apache.commons.lang3.tuple.ImmutableTriple
 import org.junit.Assert.*
 import org.apache.jena.query.QueryExecutionFactory
@@ -40,6 +42,23 @@ class TransETest {
         val query = LoadQuery("query.csv")
         println(query.getQueryString())
         println(query.getExps())
+    }
+
+
+    @org.junit.Test
+    fun coroutineTest() = runBlocking() {
+        println("start")
+        val text = async {
+            println("test2")
+            "coroutine!"
+        }.await()
+        val text2 = async {
+            println("test3")
+            "coroutine!111"
+        }.await()
+        println("end")
+        println(text2)
+        println(text)
     }
 
     @org.junit.Test

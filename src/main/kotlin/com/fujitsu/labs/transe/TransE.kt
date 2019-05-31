@@ -5,6 +5,8 @@
  */
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.apache.commons.lang3.tuple.ImmutableTriple
 import org.apache.commons.lang3.tuple.Triple
@@ -118,8 +120,13 @@ class TransE {
         val vecR1 = relationMap[relation]
         //    val r = vecA + vecR1
         val vecC = vecA!!.add(vecR1)
-        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, entityMap[it.key]!!) }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+        entityMap.forEach {
+            map[it.key]= Transforms.cosineSim(vecC, entityMap[it.key]!!)
+        }
+        }
+            return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
     }
 
     /**
@@ -195,17 +202,23 @@ class TransE {
         return relationNdMap as MutableMap<String, INDArray>
     }
 
-    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
-        for (i in 0 until entities.size) {
-            entity2id[entities[i]] = i
-            id2entity[i] = entities[i]
+    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE  {
+        runBlocking {
+            launch {
+                for (i in 0 until entities.size) {
+                    entity2id[entities[i]] = i
+                    id2entity[i] = entities[i]
+                }
+                entityNum = entities.size
+            }
+            launch {
+                for (i in 0 until relations.size) {
+                    relation2id[relations[i]] = i
+                    id2relation[i] = relations[i]
+                }
+                relationNum = relations.size
+            }
         }
-        entityNum = entities.size
-        for (i in 0 until relations.size) {
-            relation2id[relations[i]] = i
-            id2relation[i] = relations[i]
-        }
-        relationNum = relations.size
 
         for (triple in triples) {
             if (!leftEntity.containsKey(relation2id[triple.right])) {
@@ -317,26 +330,28 @@ class TransE {
         return sum
     }
 
-    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
+    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) = runBlocking {
         for (ii in 0 until n) {
-            var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
-            if (l1Flag)
-                if (x > 0)
-                    x = 1.0
-                else
-                    x = -1.0
-            relationTmp[rel_a][ii] -= -1.0 * rate * x
-            entityTmp[e1_a][ii] -= -1.0 * rate * x
-            entityTmp[e2_a][ii] += -1.0 * rate * x
-            x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
-            if (l1Flag)
-                if (x > 0)
-                    x = 1.0
-                else
-                    x = -1.0
-            relationTmp[rel_b][ii] -= rate * x
-            entityTmp[e1_b][ii] -= rate * x
-            entityTmp[e2_b][ii] += rate * x
+            launch {
+                var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
+                if (l1Flag)
+                    if (x > 0)
+                        x = 1.0
+                    else
+                        x = -1.0
+                relationTmp[rel_a][ii] -= -1.0 * rate * x
+                entityTmp[e1_a][ii] -= -1.0 * rate * x
+                entityTmp[e2_a][ii] += -1.0 * rate * x
+                x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
+                if (l1Flag)
+                    if (x > 0)
+                        x = 1.0
+                    else
+                        x = -1.0
+                relationTmp[rel_b][ii] -= rate * x
+                entityTmp[e1_b][ii] -= rate * x
+                entityTmp[e2_b][ii] += rate * x
+            }
         }
     }
 
