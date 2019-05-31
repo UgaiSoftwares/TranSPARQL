@@ -2,6 +2,10 @@ package com.fujitsu.labs.transe
 
 import org.apache.commons.lang3.tuple.ImmutableTriple
 import org.junit.Assert.*
+import org.apache.jena.query.QueryExecutionFactory
+import org.apache.jena.query.QueryFactory
+import org.apache.jena.query.ResultSetFormatter
+
 
 class TransETest {
 
@@ -58,5 +62,47 @@ class TransETest {
         println(transE.predict(exp.getHead()!!, exp.getRelation()!!, exp.getTail()!!, exp.getVar(), exp.getMaxScore()!!))
         println(transE.predict(exp.getHead()!!, exp.getRelation()!!, "D", "relation", exp.getMaxScore()!!))
         println(transE.predict(exp.getHead()!!, exp.getRelation()!!, "D", "head", exp.getMaxScore()!!))
+    }
+
+    @org.junit.Test
+    fun test2() {
+        val csv = LoadCSV("graph.csv")
+        val transE = TransE()
+        val entities = csv.getEntities()
+        val relations = csv.getRelations()
+        val triples = csv.getTriples()
+        transE.prepare(entities, relations, triples)
+        transE.run()
+        val exp = LoadExp("exp.csv")
+        val predict = transE.predict(exp.getHead()!!, exp.getRelation()!!, exp.getTail()!!, exp.getVar(), exp.getMaxScore()!!)
+        println(predict)
+        val model = csv.getModel()
+        if(exp.getVar().equals("tail")) {
+            var head = exp.getHead()!!
+            if(!head.startsWith("http")) {
+                head = "http://ex.com/" + head
+            }
+            var relation = exp.getRelation()!!
+            if(!relation.startsWith("http")) {
+                relation = "http://ex.com/" + relation
+            }
+            predict.iterator().forEach {
+                var tail = it.key
+                if(!tail.startsWith("http")) {
+                    tail = "http://ex.com/" + tail
+                }
+                model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
+            }
+        }
+        model.write(System.out, "TURTLE")
+        val queryObject = LoadQuery("query.csv")
+        println(queryObject.getQueryString())
+        val query = QueryFactory.create(queryObject.getQueryString())
+
+        val qexec = QueryExecutionFactory.create(query, model)
+        val resultSet = qexec.execSelect()
+        ResultSetFormatter.out(System.out,resultSet, query)
+        print("Score of " + exp.getTail() + " = ")
+        println(predict)
     }
 }
