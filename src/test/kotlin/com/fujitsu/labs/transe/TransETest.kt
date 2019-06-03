@@ -44,7 +44,6 @@ class TransETest {
         println(query.getExps())
     }
 
-
     @org.junit.Test
     fun coroutineTest() = runBlocking() {
         println("start")

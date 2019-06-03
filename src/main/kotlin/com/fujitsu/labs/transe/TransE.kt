@@ -123,7 +123,7 @@ class TransE {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
         entityMap.forEach {
-            map[it.key]= Transforms.cosineSim(vecC, entityMap[it.key]!!)
+            map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
         }
         }
             return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
@@ -202,7 +202,7 @@ class TransE {
         return relationNdMap as MutableMap<String, INDArray>
     }
 
-    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE  {
+    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
         runBlocking {
             launch {
                 for (i in 0 until entities.size) {
