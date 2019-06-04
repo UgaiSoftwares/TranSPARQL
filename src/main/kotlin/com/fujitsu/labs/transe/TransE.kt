@@ -5,6 +5,7 @@
  */
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
@@ -123,7 +124,11 @@ class TransE {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
         entityMap.forEach {
-            map[it.key]= Transforms.cosineSim(vecC, entityMap[it.key]!!)
+            launch(Dispatchers.Default) {
+            map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                println("Default               : I'm working in thread ${Thread.currentThread().name}")
+println(it.key)
+        }
         }
         }
             return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
