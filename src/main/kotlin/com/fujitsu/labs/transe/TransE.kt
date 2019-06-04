@@ -107,7 +107,16 @@ class TransE {
         val vecR1 = entityMap[tail]
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, entityMap[it.key]!!) }
+        val map: MutableMap<String, Double> = mutableMapOf()
+//        entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, entityMap[it.key]!!) }
+        runBlocking {
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                    logger.info("Default(${it.key}) : I'm working in thread ${Thread.currentThread().name}")
+                }
+            }
+        }
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
     }
 
@@ -126,8 +135,7 @@ class TransE {
         entityMap.forEach {
             launch(Dispatchers.Default) {
             map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                println("Default               : I'm working in thread ${Thread.currentThread().name}")
-println(it.key)
+                logger.info("Default(${it.key}) : I'm working in thread ${Thread.currentThread().name}")
         }
         }
         }
@@ -209,14 +217,14 @@ println(it.key)
 
     fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE  {
         runBlocking {
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
                     entity2id[entities[i]] = i
                     id2entity[i] = entities[i]
                 }
                 entityNum = entities.size
             }
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until relations.size) {
                     relation2id[relations[i]] = i
                     id2relation[i] = relations[i]

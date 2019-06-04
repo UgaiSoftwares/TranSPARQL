@@ -14,7 +14,7 @@ class LoadQuery(fileName: String) {
     private var relation: String? = null
     private var tail: String? = null
     private var queryString = ""
-    private val expList: MutableList<Exp> = mutableListOf()
+    private val expList: MutableSet<Exp> = mutableSetOf()
 
     init {
         var fileReader: BufferedReader? = null

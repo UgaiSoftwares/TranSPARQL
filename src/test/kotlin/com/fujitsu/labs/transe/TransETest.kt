@@ -76,7 +76,7 @@ class TransETest {
         transE.prepare(entities, relations, triples)
         transE.run()
         val query = LoadQuery("query.csv")
-        val exp = query.getExps()[0]
+        val exp = query.getExps().first()
         println(exp)
         println(transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
         println(transE.predict(exp.head, exp.relation, "D", "relation", exp.score))
@@ -102,8 +102,7 @@ class TransETest {
         println(queryObject.getQueryString())
         val query = QueryFactory.create(queryObject.getQueryString())
 
-        val qexec = QueryExecutionFactory.create(query, extendedModel.model)
-        val resultSet = qexec.execSelect()
+        val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
         ResultSetFormatter.out(System.out, resultSet, query)
         exps.forEach { exp ->
             print("Score of " + exp.valName + " = ")
