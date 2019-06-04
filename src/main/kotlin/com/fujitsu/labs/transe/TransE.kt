@@ -215,7 +215,7 @@ class TransE {
         return relationNdMap as MutableMap<String, INDArray>
     }
 
-    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE  {
+    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
