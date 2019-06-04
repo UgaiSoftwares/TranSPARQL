@@ -95,6 +95,7 @@ class TransETest {
         transE.prepare(entities, relations, triples)
         transE.run()
         val exps = queryObject.getExps()
+        println(exps)
         val model = csv.getModel()
         val extendedModel = ExtendedModel(transE, model, exps)
         model.write(System.out, "TURTLE")

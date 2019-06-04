@@ -1,5 +1,8 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.apache.jena.rdf.model.Model
 
