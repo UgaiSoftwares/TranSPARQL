@@ -5,17 +5,16 @@
  */
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.apache.commons.lang3.tuple.ImmutableTriple
 import org.apache.commons.lang3.tuple.Triple
 import org.nd4j.linalg.api.ndarray.INDArray
-import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
+import org.nd4j.linalg.factory.Nd4j
 import java.util.Properties
-import kotlinx.coroutines.newFixedThreadPoolContext
+
 /**
  * TransEを用いた学習、予測を行うクラス.
  * @author ugai
@@ -24,10 +23,7 @@ class TransE {
 
     private val logger = KotlinLogging.logger {}
     private val l1Flag: Boolean
-    /**
-     * dimension
-     */
-    private val n: Int
+    private val n: Int // dimension
     private val method: Int
     private val rate: Double
     private val margin: Double
@@ -126,15 +122,11 @@ class TransE {
         val vecC = vecA!!.add(vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            entityMap.forEach {
-                launch(Dispatchers.Default) {
-                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    println("Default: I'm working in thread ${Thread.currentThread().name}")
-                    println(it.key)
-                }
-            }
+        entityMap.forEach {
+            map[it.key]= Transforms.cosineSim(vecC, entityMap[it.key]!!)
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
+        }
+            return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
     }
 
     /**
@@ -210,7 +202,7 @@ class TransE {
         return relationNdMap as MutableMap<String, INDArray>
     }
 
-    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
+    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE  {
         runBlocking {
             launch {
                 for (i in 0 until entities.size) {
