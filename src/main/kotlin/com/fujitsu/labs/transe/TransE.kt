@@ -339,7 +339,9 @@ class TransE {
         res = 0.0
         val batchsize = fbH.size / nbatches
         logger.debug("batchsize: $batchsize")
+		runBlocking {
         for (epoch in 0 until nepoch) {
+		    launch(Dispatchers.Default){
             res = 0.0
             for (batch in 0 until nbatches) {
                 relationTmp = relationVec.clone()
@@ -369,7 +371,9 @@ class TransE {
                 entityVec = entityTmp
             }
             logger.info("epoch:$epoch $res")
+	    }
         }
+}
     }
 
     private fun calcSum(e1: Int, e2: Int, rel: Int): Double {
