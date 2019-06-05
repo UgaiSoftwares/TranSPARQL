@@ -234,20 +234,20 @@ class TransE {
     fun loadVectors(fileName: String) {
         val oos = ObjectInputStream(FileInputStream(fileName))
         var x = oos.readObject()
-        when(x) {
+        when (x) {
             is Array<*> -> entityVec = x as Array<DoubleArray>
         }
         x = oos.readObject()
-        when(x) {
+        when (x) {
             is Array<*> -> relationVec = x as Array<DoubleArray>
         }
         x = oos.readObject()
-        when(x) {
-            is MutableMap<*,*> -> id2entity = x as MutableMap<Int, String>
+        when (x) {
+            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
         }
         x = oos.readObject()
-        when(x) {
-            is MutableMap<*,*> -> id2relation = x as MutableMap<Int, String>
+        when (x) {
+            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
         }
         oos.close()
     }
@@ -450,7 +450,7 @@ class TransE {
         val x = vecLen(a)
         if (x > 1)
             a.forEachIndexed { index, value ->
-                a[index] = value/x
+                a[index] = value / x
             }
     }
 
