@@ -26,6 +26,7 @@ class ExtendedModel(transE: TransE, model0: Model, expList: MutableSet<Exp>) {
      * 予測結果のマップ
      */
     val predictMap: Map<String, Map<String, Double>>
+
     init {
         logger.debug("Start Predictions...")
         model = ModelFactory.createDefaultModel().add(model0)
@@ -70,7 +71,7 @@ class ExtendedModel(transE: TransE, model0: Model, expList: MutableSet<Exp>) {
 //        if (!str.startsWith("http")) {
 //            return "http://ex.com/" + str
 //        } else {
-            return str
+        return str
 //        }
     }
 }

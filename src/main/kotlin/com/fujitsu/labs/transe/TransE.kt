@@ -138,15 +138,15 @@ class TransE {
         val vecC = vecA!!.add(vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-        entityMap.forEach {
-            launch(Dispatchers.Default) {
-                logger.info("Start(${it.key}): Predict Tail")
-                map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                logger.info("End(${it.key}): Predict Tail")
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    logger.info("Start(${it.key}): Predict Tail")
+                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                    logger.info("End(${it.key}): Predict Tail")
+                }
+            }
         }
-        }
-        }
-            return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
     }
 
     /**

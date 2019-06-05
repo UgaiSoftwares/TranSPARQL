@@ -1,4 +1,5 @@
 package com.fujitsu.labs.transe
+
 import mu.KotlinLogging
 import org.apache.jena.rdf.model.ModelFactory
 import org.apache.jena.rdf.model.Model
