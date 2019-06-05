@@ -19,8 +19,9 @@ class ExtendedModel(transE: TransE, val model: Model, expList: MutableSet<Exp>) 
         runBlocking {
             expList.forEach { exp ->
                 launch(Dispatchers.Default) {
+                    logger.info("Start(${exp.valName})")
                     predictMap[exp.valName] = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-                    logger.info("Default(${exp.valName}) : I'm working in thread ${Thread.currentThread().name}")
+                    logger.info("End(${exp.valName})")
                 }
             }
         }

@@ -9,8 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
-//import org.apache.commons.lang3.tuple.ImmutableTriple
-//import org.apache.commons.lang3.tuple.Triple
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.ops.transforms.Transforms
 import org.nd4j.linalg.factory.Nd4j
@@ -108,12 +106,12 @@ class TransE {
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
         val map: MutableMap<String, Double> = mutableMapOf()
-//        entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, entityMap[it.key]!!) }
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
+                    logger.info("Start(${it.key})")
                     map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    logger.info("Default(${it.key}) : I'm working in thread ${Thread.currentThread().name}")
+                    logger.info("End(${it.key})")
                 }
             }
         }
@@ -134,8 +132,9 @@ class TransE {
         runBlocking {
         entityMap.forEach {
             launch(Dispatchers.Default) {
-            map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                logger.info("Default(${it.key}) : I'm working in thread ${Thread.currentThread().name}")
+                logger.info("Start(${it.key}): Predict Tail")
+                map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                logger.info("End(${it.key}): Predict Tail")
         }
         }
         }
@@ -234,41 +233,53 @@ class TransE {
         }
 
         for (triple in triples) {
-            if (!leftEntity.containsKey(relation2id[triple.third])) {
-                leftEntity[relation2id[triple.third]!!] = mutableMapOf()
+            runBlocking {
+                launch(Dispatchers.Default) {
+                    if (!leftEntity.containsKey(relation2id[triple.third])) {
+                        leftEntity[relation2id[triple.third]!!] = mutableMapOf()
+                    }
+                    if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
+                        leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
+                    }
+                    leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!,
+                            leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1)
+                }
+                launch(Dispatchers.Default) {
+                    if (!rightEntity.containsKey(relation2id[triple.third]))
+                        rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
+                    if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
+                        rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
+                    }
+                    rightEntity[relation2id[triple.third]]!!.put(entity2id[triple.second]!!,
+                            rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
+                }
             }
-            if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
-                leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
-            }
-            leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!,
-                    leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1)
-            if (!rightEntity.containsKey(relation2id[triple.third]))
-                rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
-            if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
-                rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
-            }
-            rightEntity[relation2id[triple.third]]!!.put(entity2id[triple.second]!!,
-                    rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
             add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
+        runBlocking {
+            launch(Dispatchers.Default) {
 
-        for (i in 0 until relationNum) {
-            var sum1 = 0.0
-            var sum2 = 0.0
-            for ((key, value) in leftEntity[i]!!) {
-                sum1++
-                sum2 += value
+                for (i in 0 until relationNum) {
+                    var sum1 = 0.0
+                    var sum2 = 0.0
+                    for ((key, value) in leftEntity[i]!!) {
+                        sum1++
+                        sum2 += value
+                    }
+                    leftNum.put(i, sum2 / sum1)
+                }
             }
-            leftNum.put(i, sum2 / sum1)
-        }
-        for (i in 0 until relationNum) {
-            var sum1 = 0.0
-            var sum2 = 0.0
-            for ((key, value) in rightEntity[i]!!) {
-                sum1++
-                sum2 += value
+            launch(Dispatchers.Default) {
+                for (i in 0 until relationNum) {
+                    var sum1 = 0.0
+                    var sum2 = 0.0
+                    for ((key, value) in rightEntity[i]!!) {
+                        sum1++
+                        sum2 += value
+                    }
+                    rightNum.put(i, sum2 / sum1)
+                }
             }
-            rightNum.put(i, sum2 / sum1)
         }
         logger.info("relationNum=$relationNum")
         logger.info("entityNum=$entityNum")
@@ -277,14 +288,12 @@ class TransE {
 
     fun run() {
         relationVec = Array(relationNum) { DoubleArray(n) }
-        entityVec = Array(entityNum) { DoubleArray(n) }
-//        relationTmp = Array(relationNum) { DoubleArray(n) }
-//        entityTmp = Array(entityNum) { DoubleArray(n) }
         for (i in 0 until relationNum) {
             for (ii in 0 until n)
                 relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
             norm(relationVec[i])
         }
+        entityVec = Array(entityNum) { DoubleArray(n) }
         for (i in 0 until entityNum) {
             for (ii in 0 until n)
                 entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
@@ -294,7 +303,7 @@ class TransE {
     }
 
     private fun bfgs() {
-        logger.info("BFGS:")
+        logger.info("Start BFGS")
         res = 0.0
         val batchsize = fbH.size / nbatches
         logger.debug("batchsize: $batchsize")
@@ -345,7 +354,7 @@ class TransE {
 
     private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) = runBlocking {
         for (ii in 0 until n) {
-            launch {
+            launch(Dispatchers.Default) {
                 var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
                 if (l1Flag)
                     if (x > 0)
@@ -402,8 +411,9 @@ class TransE {
     private fun norm(a: DoubleArray) {
         val x = vecLen(a)
         if (x > 1)
-            for (ii in a.indices)
-                a[ii] /= x
+            a.forEachIndexed { index, value ->
+                a[index] = value/x
+            }
     }
 
     private fun randMax(x: Int): Int = (Math.random() * x).toInt()
