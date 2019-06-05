@@ -234,22 +234,22 @@ class TransE {
         }
 
         for (triple in triples) {
-            if (!leftEntity.containsKey(relation2id[triple.first])) {
-                leftEntity[relation2id[triple.first]!!] = mutableMapOf()
+            if (!leftEntity.containsKey(relation2id[triple.third])) {
+                leftEntity[relation2id[triple.third]!!] = mutableMapOf()
             }
-            if (!leftEntity[relation2id[triple.first]]!!.containsKey(entity2id[triple.third])) {
-                leftEntity[relation2id[triple.first]]!!.set(entity2id[triple.third]!!, 0)
+            if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
+                leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
             }
-            leftEntity[relation2id[triple.first]]!!.set(entity2id[triple.third]!!,
-                    leftEntity[relation2id[triple.first]]!!.get(entity2id[triple.third])!! + 1)
-            if (!rightEntity.containsKey(relation2id[triple.first]))
-                rightEntity.put(relation2id[triple.first]!!, mutableMapOf())
-            if (!rightEntity[relation2id[triple.first]]!!.containsKey(entity2id[triple.second])) {
-                rightEntity[relation2id[triple.first]]!!.set(entity2id[triple.second]!!, 0)
+            leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!,
+                    leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1)
+            if (!rightEntity.containsKey(relation2id[triple.third]))
+                rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
+            if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
+                rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
             }
-            rightEntity[relation2id[triple.first]]!!.put(entity2id[triple.second]!!,
-                    rightEntity[relation2id[triple.first]]!!.get(entity2id[triple.second])!! + 1)
-            add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.first]!!)
+            rightEntity[relation2id[triple.third]]!!.put(entity2id[triple.second]!!,
+                    rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
+            add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
 
         for (i in 0 until relationNum) {

@@ -2,7 +2,6 @@ package com.fujitsu.labs.transe
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import org.apache.commons.lang3.tuple.ImmutableTriple
 import org.junit.Assert.assertEquals
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
