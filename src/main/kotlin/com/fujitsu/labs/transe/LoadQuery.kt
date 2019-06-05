@@ -62,7 +62,6 @@ class LoadQuery(fileName: String) {
             csvReader.close()
         } catch (e: IOException) {
             logger.error("Reading CSV Error!")
-            e.printStackTrace()
         } finally {
             try {
                 fileReader!!.close()

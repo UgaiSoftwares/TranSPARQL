@@ -1,9 +1,7 @@
 package com.fujitsu.labs.transe
-import com.opencsv.CSVReader
 import mu.KotlinLogging
 import org.apache.jena.rdf.model.ModelFactory
 import org.apache.jena.rdf.model.Model
-import java.io.BufferedReader
 
 class LoadRDF(fileName: String) {
     private val logger = KotlinLogging.logger {}
@@ -20,8 +18,6 @@ class LoadRDF(fileName: String) {
             entitySet.add(it.getObject().toString())
             tripleSet.add(Triple(it.subject.toString(),it.getObject().toString(),it.predicate.toString()))
         }
-        println(entitySet)
-        println(relationSet)
     }
 
     /**
