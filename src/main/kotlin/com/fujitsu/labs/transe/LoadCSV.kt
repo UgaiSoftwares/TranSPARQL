@@ -91,5 +91,5 @@ class LoadCSV(fileName: String) {
     /**
      * RDFのモデルを得る.
      */
-    fun getModel(): Model = ModelFactory.createDefaultModel().add(model)
+    fun getModel(): Model = model
 }

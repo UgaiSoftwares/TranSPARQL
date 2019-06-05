@@ -70,6 +70,37 @@ class TransETest {
         println(transE.predict(exp.head, exp.relation, "D", "relation", exp.score))
         println(transE.predict(exp.head, exp.relation, "D", "head", exp.score))
     }
+    @org.junit.Test
+    fun loadTest() {
+        val csv = LoadCSV("graph.csv")
+        val transE = TransE()
+        transE.loadVectors("VectorObject.save")
+        val queryObject = LoadQuery("query.csv")
+        val exps = queryObject.getExps()
+        println(exps)
+        val model = csv.getModel()
+        val extendedModel = ExtendedModel(transE, model, exps)
+        extendedModel.getModel().write(System.out, "TURTLE")
+    }
+
+    @org.junit.Test
+    fun saveTest() {
+            val csv = LoadCSV("graph.csv")
+            val transE = TransE()
+            val entities = csv.getEntities()
+            val relations = csv.getRelations()
+            val triples = csv.getTriples()
+            transE.prepare(entities, relations, triples)
+            transE.run()
+            transE.saveVectors("VectorObject.save")
+            transE.loadVectors("VectorObject.save")
+        val queryObject = LoadQuery("query.csv")
+        val exps = queryObject.getExps()
+        println(exps)
+        val model = csv.getModel()
+        val extendedModel = ExtendedModel(transE, model, exps)
+        extendedModel.getModel().write(System.out, "TURTLE")
+        }
 
     @org.junit.Test
     fun test2() {
@@ -85,12 +116,12 @@ class TransETest {
         println(exps)
         val model = csv.getModel()
         val extendedModel = ExtendedModel(transE, model, exps)
-        model.write(System.out, "TURTLE")
+        extendedModel.getModel().write(System.out, "TURTLE")
 
         println(queryObject.getQueryString())
         val query = QueryFactory.create(queryObject.getQueryString())
 
-        val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
+        val resultSet = QueryExecutionFactory.create(query, extendedModel.getModel()).execSelect()
         ResultSetFormatter.out(System.out, resultSet, query)
         exps.forEach { exp ->
             print("Score of " + exp.valName + " = ")

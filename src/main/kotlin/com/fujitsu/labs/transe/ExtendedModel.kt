@@ -5,17 +5,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.apache.jena.rdf.model.Model
+import org.apache.jena.rdf.model.ModelFactory
 
 /**
  * 予測結果で拡張したRDFモデル.
  */
-class ExtendedModel(transE: TransE, val model: Model, expList: MutableSet<Exp>) {
+class ExtendedModel(transE: TransE, val model0: Model, expList: MutableSet<Exp>) {
     private val logger = KotlinLogging.logger {}
+    private val model: Model
     val predictMap: Map<String, MutableMap<String, Double>>
     init {
         logger.debug("Start Predictions...")
+        model = ModelFactory.createDefaultModel().add(model0)
         predictMap = mutableMapOf()
-//                expList.map { exp -> exp.valName to transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score) }.toMap()
         runBlocking {
             expList.forEach { exp ->
                 launch(Dispatchers.Default) {
@@ -78,4 +80,6 @@ class ExtendedModel(transE: TransE, val model: Model, expList: MutableSet<Exp>) 
             }
         }
     }
+
+    fun getModel() = model
 }
