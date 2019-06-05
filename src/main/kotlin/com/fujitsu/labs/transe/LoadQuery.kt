@@ -86,22 +86,21 @@ class LoadQuery(fileName: String) {
 
     fun getExps() = expList
 
-    private fun fixURI(str: String):String {
+    private fun fixURI(str: String): String {
         if (!str.startsWith("http")) {
             return "ex:" + str
         } else {
-            return "<${str}>"
+            return "<$str>"
         }
     }
 
-    private fun fixURI0(str: String):String {
+    private fun fixURI0(str: String): String {
         if (isVar0(str)) {
             return str
-        } else if(!str.startsWith("http")) {
+        } else if (!str.startsWith("http")) {
             return "ex:" + str
         } else {
-            return "<${str}>"
+            return "<$str>"
         }
     }
-
 }

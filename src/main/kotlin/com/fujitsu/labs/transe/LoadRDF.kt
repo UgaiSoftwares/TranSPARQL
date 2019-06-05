@@ -16,7 +16,7 @@ class LoadRDF(fileName: String) {
             entitySet.add(it.subject.toString())
             relationSet.add(it.predicate.toString())
             entitySet.add(it.getObject().toString())
-            tripleSet.add(Triple(it.subject.toString(),it.getObject().toString(),it.predicate.toString()))
+            tripleSet.add(Triple(it.subject.toString(), it.getObject().toString(), it.predicate.toString()))
         }
     }
 
@@ -34,5 +34,4 @@ class LoadRDF(fileName: String) {
      * 3つ組のリストを得る.
      */
     fun getTriples(): List<Triple<String, String, String>> = tripleSet.toList()
-
 }

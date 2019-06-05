@@ -1,7 +1,5 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
@@ -79,7 +77,7 @@ class TransETest {
     fun queryTest() {
         val query = LoadQuery("query.csv")
         println(query.getQueryString())
-        assertEquals(2,query.getExps().size)
+        assertEquals(2, query.getExps().size)
     }
 
     @org.junit.Test
