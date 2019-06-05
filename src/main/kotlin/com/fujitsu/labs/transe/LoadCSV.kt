@@ -1,7 +1,5 @@
 package com.fujitsu.labs.transe
 import com.opencsv.CSVReader
-// import org.apache.commons.lang3.tuple.ImmutableTriple
-// import org.apache.commons.lang3.tuple.Triple
 import java.io.BufferedReader
 import java.io.FileReader
 import java.io.IOException
@@ -21,7 +19,11 @@ class LoadCSV(fileName: String) {
     private val entitySet: MutableSet<String> = mutableSetOf()
     private val relationSet: MutableSet<String> = mutableSetOf()
     private val tripleSet: MutableSet<Triple<String, String, String>> = mutableSetOf()
-    private val model: Model = ModelFactory.createDefaultModel()
+
+    /**
+     * RDFのモデルを得る.
+     */
+    val model: Model = ModelFactory.createDefaultModel()
 
     init {
         var fileReader: BufferedReader? = null
@@ -87,9 +89,4 @@ class LoadCSV(fileName: String) {
      * 3つ組のリストを得る.
      */
     fun getTriples(): List<Triple<String, String, String>> = tripleSet.toList()
-
-    /**
-     * RDFのモデルを得る.
-     */
-    fun getModel(): Model = model
 }

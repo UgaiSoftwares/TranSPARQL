@@ -12,17 +12,67 @@ class TransETest {
     @org.junit.Test
     fun he2() {
         val transE = TransE()
-        val entities = listOf("A", "B", "C", "D")
+        val entities = listOf("http://ex.com/A", "http://ex.com/B", "http://ex.com/C", "http://ex.com/D")
         assertEquals(4, entities.size)
-        val relations = listOf("r1", "r2")
+        val relations = listOf("http://ex.com/r1", "http://ex.com/r2")
         assertEquals(2, relations.size)
-        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        val triples = listOf(Triple("http://ex.com/A", "http://ex.com/B", "http://ex.com/r1"), Triple("http://ex.com/A", "http://ex.com/C", "http://ex.com/r1"), Triple("http://ex.com/A", "http://ex.com/D", "http://ex.com/r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
-        assertEquals(4, transE.predictTail0("A", "r2").size)
-        println(transE.predictTail0("A", "r2"))
-        assertEquals(1, transE.predictTail("A", "r2", 0.7).size)
-        println(transE.predictTail("A", "r1", -2.0))
+        assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
+        println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
+        assertEquals(1, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.7).size)
+        println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
+    }
+
+    @org.junit.Test
+    fun rdfLoaderTest() {
+        val loader = LoadRDF("sample.ttl")
+    }
+
+    @org.junit.Test
+    fun rdfLoaderTest2() {
+        val loader = LoadRDF("sample.ttl")
+        val transE = TransE()
+        transE.prepare(loader.getEntities(), loader.getRelations(), loader.getTriples())
+        transE.run()
+        println(transE.predict("http://ex.com/0", "http://purl.org/net/ns/doas#author", "D", "tail", 0.0))
+    }
+
+    @org.junit.Test
+    fun rdfLoaderTest3() {
+        val loader = LoadRDF("sample.ttl")
+        val transE = TransE()
+        transE.prepare(loader.getEntities(), loader.getRelations(), loader.getTriples())
+        transE.run()
+        val query = LoadQuery("query2.csv")
+        val exp = query.getExps().first()
+        println(exp)
+        println(transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
+    }
+
+    @org.junit.Test
+    fun rdfLoaderTest4() {
+        val loader = LoadRDF("SpeckledBand.ttl")
+        val transE = TransE()
+        transE.prepare(loader.getEntities(), loader.getRelations(), loader.getTriples())
+        transE.run()
+        val queryObject = LoadQuery("query3.csv")
+        val exps = queryObject.getExps()
+        println(exps.first())
+        val model = loader.model
+        val extendedModel = ExtendedModel(transE, model, exps)
+//        extendedModel.model.write(System.out, "TURTLE")
+
+        println(queryObject.getQueryString())
+        val query = QueryFactory.create(queryObject.getQueryString())
+
+        val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
+        ResultSetFormatter.out(System.out, resultSet, query)
+        exps.forEach { exp ->
+            print("Score of " + exp.valName + " = ")
+            println(extendedModel.predictMap[exp.valName])
+        }
     }
 
     @org.junit.Test
@@ -35,7 +85,7 @@ class TransETest {
     @org.junit.Test
     fun rdfTest() {
         val csv = LoadCSV("graph.csv")
-        csv.getModel().write(System.out, "TURTLE")
+        csv.model.write(System.out, "TURTLE")
         assertEquals(4, csv.getEntities().size)
         assertEquals(3, csv.getRelations().size)
         assertEquals(4, csv.getTriples().size)
@@ -54,8 +104,8 @@ class TransETest {
         val exp = query.getExps().first()
         println(exp)
         println(transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
-        println(transE.predict(exp.head, exp.relation, "D", "relation", exp.score))
-        println(transE.predict(exp.head, exp.relation, "D", "head", exp.score))
+        println(transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score))
+        println(transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score))
     }
     @org.junit.Test
     fun loadTest() {
@@ -65,7 +115,7 @@ class TransETest {
         val queryObject = LoadQuery("query.csv")
         val exps = queryObject.getExps()
         println(exps)
-        val model = csv.getModel()
+        val model = csv.model
         val extendedModel = ExtendedModel(transE, model, exps)
         extendedModel.model.write(System.out, "TURTLE")
     }
@@ -84,7 +134,7 @@ class TransETest {
         val queryObject = LoadQuery("query.csv")
         val exps = queryObject.getExps()
         println(exps)
-        val model = csv.getModel()
+        val model = csv.model
         val extendedModel = ExtendedModel(transE, model, exps)
         extendedModel.model.write(System.out, "TURTLE")
         }
@@ -101,7 +151,7 @@ class TransETest {
         transE.run()
         val exps = queryObject.getExps()
         println(exps)
-        val model = csv.getModel()
+        val model = csv.model
         val extendedModel = ExtendedModel(transE, model, exps)
         extendedModel.model.write(System.out, "TURTLE")
 

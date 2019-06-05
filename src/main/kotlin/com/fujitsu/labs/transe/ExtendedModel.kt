@@ -67,10 +67,10 @@ class ExtendedModel(transE: TransE, model0: Model, expList: MutableSet<Exp>) {
     }
 
     private fun fixURI(str: String) : String {
-        if (!str.startsWith("http")) {
-            return "http://ex.com/" + str
-        } else {
+//        if (!str.startsWith("http")) {
+//            return "http://ex.com/" + str
+//        } else {
             return str
-        }
+//        }
     }
 }
