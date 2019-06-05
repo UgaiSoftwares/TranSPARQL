@@ -271,8 +271,6 @@ class TransE {
         }
 
         for (triple in triples) {
-            runBlocking {
-                launch(Dispatchers.Default) {
                     if (!leftEntity.containsKey(relation2id[triple.third])) {
                         leftEntity[relation2id[triple.third]!!] = mutableMapOf()
                     }
@@ -281,8 +279,6 @@ class TransE {
                     }
                     leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!,
                             leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1)
-                }
-                launch(Dispatchers.Default) {
                     if (!rightEntity.containsKey(relation2id[triple.third]))
                         rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
                     if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
@@ -290,8 +286,6 @@ class TransE {
                     }
                     rightEntity[relation2id[triple.third]]!!.put(entity2id[triple.second]!!,
                             rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
-                }
-            }
             add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
         runBlocking {
@@ -390,9 +384,8 @@ class TransE {
         return sum
     }
 
-    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) = runBlocking {
+    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
         for (ii in 0 until n) {
-            launch(Dispatchers.Default) {
                 var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
                 if (l1Flag)
                     if (x > 0)
@@ -411,13 +404,12 @@ class TransE {
                 relationTmp[rel_b][ii] -= rate * x
                 entityTmp[e1_b][ii] -= rate * x
                 entityTmp[e2_b][ii] += rate * x
-            }
         }
     }
 
     private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
         val sum1 = calcSum(e1_a, e2_a, rel_a)
-        val sum2 = calcSum(e1_b, e2_b, rel_b)
+    val sum2 = calcSum(e1_b, e2_b, rel_b)
         if (sum1 + margin > sum2) {
             res += margin + sum1 - sum2
             gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
