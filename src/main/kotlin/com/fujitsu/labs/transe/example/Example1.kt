@@ -2,7 +2,12 @@ package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.LoadQuery
+import com.fujitsu.labs.transe.ExtendedModel
 import mu.KotlinLogging
+import org.apache.jena.query.QueryExecutionFactory
+import org.apache.jena.query.QueryFactory
+import org.apache.jena.query.ResultSetFormatter
 
 private val logger = KotlinLogging.logger {}
 
@@ -18,7 +23,6 @@ fun main(args: Array<String>) {
         logger.info("Start Learning")
         transE.run()
         logger.info("End Learning")
-/*
         logger.info("Query CSV Loading...")
         val queryObject = LoadQuery(args[1])
         val exps = queryObject.getExps()
@@ -32,7 +36,6 @@ fun main(args: Array<String>) {
             print("Score of " + exp.valName + " = ")
             println(extendedModel.predictMap[exp.valName])
         }
-*/
     } else {
         println("Usage: java -jar TransE.jar graph.ttl query.csv")
     }
