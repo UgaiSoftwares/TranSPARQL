@@ -29,29 +29,16 @@ class TransETest {
     fun queryTest() {
         val query = LoadQuery("query.csv")
         println(query.getQueryString())
-        println(query.getExps())
-    }
-
-    @org.junit.Test
-    fun coroutineTest() = runBlocking() {
-        println("start")
-        val text = async {
-            println("test2")
-            "coroutine!"
-        }.await()
-        val text2 = async {
-            println("test3")
-            "coroutine!111"
-        }.await()
-        println("end")
-        println(text2)
-        println(text)
+        assertEquals(2,query.getExps().size)
     }
 
     @org.junit.Test
     fun rdfTest() {
         val csv = LoadCSV("graph.csv")
         csv.getModel().write(System.out, "TURTLE")
+        assertEquals(4, csv.getEntities().size)
+        assertEquals(3, csv.getRelations().size)
+        assertEquals(4, csv.getTriples().size)
     }
 
     @org.junit.Test
@@ -80,7 +67,7 @@ class TransETest {
         println(exps)
         val model = csv.getModel()
         val extendedModel = ExtendedModel(transE, model, exps)
-        extendedModel.getModel().write(System.out, "TURTLE")
+        extendedModel.model.write(System.out, "TURTLE")
     }
 
     @org.junit.Test
@@ -99,7 +86,7 @@ class TransETest {
         println(exps)
         val model = csv.getModel()
         val extendedModel = ExtendedModel(transE, model, exps)
-        extendedModel.getModel().write(System.out, "TURTLE")
+        extendedModel.model.write(System.out, "TURTLE")
         }
 
     @org.junit.Test
@@ -116,12 +103,12 @@ class TransETest {
         println(exps)
         val model = csv.getModel()
         val extendedModel = ExtendedModel(transE, model, exps)
-        extendedModel.getModel().write(System.out, "TURTLE")
+        extendedModel.model.write(System.out, "TURTLE")
 
         println(queryObject.getQueryString())
         val query = QueryFactory.create(queryObject.getQueryString())
 
-        val resultSet = QueryExecutionFactory.create(query, extendedModel.getModel()).execSelect()
+        val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
         ResultSetFormatter.out(System.out, resultSet, query)
         exps.forEach { exp ->
             print("Score of " + exp.valName + " = ")

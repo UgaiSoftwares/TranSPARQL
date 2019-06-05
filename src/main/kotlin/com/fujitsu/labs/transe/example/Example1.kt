@@ -29,7 +29,7 @@ fun main(args: Array<String>) {
         val extendedModel = ExtendedModel(transE, csv.getModel(), exps)
         val query = QueryFactory.create(queryObject.getQueryString())
         logger.debug("Start Query Execution...")
-        val resultSet = QueryExecutionFactory.create(query, extendedModel.getModel()).execSelect()
+        val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
         logger.debug("End Query Execution...")
         ResultSetFormatter.out(System.out, resultSet, query)
         exps.forEach { exp ->
