@@ -6,9 +6,13 @@
 
      git clone http://gitlab.forum.ac2.flab.fujitsu.co.jp/publicsoftware/transe.git
      cd transe
-     java -jar build/libs/transe-all.jar graph.ttl query.csv
+     java -jar build/libs/transe-all.jar graph.csv query.csv
 
-graph.ttlは, TURTLEで書かれたRDF
+graph.csvは
+
+     head,relation,tail
+
+の列
 
 query.csvは
 
@@ -16,13 +20,13 @@ query.csvは
 
 の列。予測する変数は ??で始め、（）でスコアをつける。例えば
 
-    http://ex.com/C,http://ex.com/r2,??TAIL(-1.1)
-    ?TAIL,http://ex.com/r3,?D
-    ??D(-1.1),http://ex.com/r2,http://ex.com/A
+    C,r2,??TAIL(-1.1)
+    ?TAIL,r3,?D
+    ??D(-1.1),r2,A
 
 でC,r2につながるテールを予測し、さらにそこからr3を通して, r2,AにつながるDを予測する. 予測する変数は必ず()でスコアをつける。スコアはコサイン距離なので -1.0から1.0の範囲で指定する。45度で0.7くらい。
 
-    java -jar transe-all.jar sample0.rdf query.csv
+    java -jar transe-all.jar graph.csv query.csv
     SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
     SLF4J: Defaulting to no-operation (NOP) logger implementation
     SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
@@ -38,16 +42,11 @@ query.csvは
 
 動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
 
-- 現在 master, coroutine, fastTransE の3つのブランチがあります。
-- master : ベタな実装で　ほぼ　https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp　のパクリです。初期化の部分などでthreadを使って高速化しています。
-- coroutine: threadを使って、高速化を図っています。乱数発生器を高速なものに入れ替えるなどの工夫も行っています。アルゴリズム的にはmasterと同じです
-- fastTransE: threadを使って、高速化を図っています。https://github.com/thunlp/Fast-TransX/blob/master/transE/transE.cpp のアルゴリズムを採用しています
+- 現在 master, coroutine, fastTransE の３つのブランチがあります。
+- master : ベタな実装で　ほぼ　https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp　のパクリです
+- coroutine: threadを使って、高速化を図っています。https://github.com/thunlp/Fast-TransX/blob/master/transE/transE.cppのやり方をまねています。
+- fastTransE: coroutineより大胆にスレッドを使って、一部共有メモリをブロックせずに計算しています。coroutineとは、違うあるごり済みになっているといえます
 
-手元での学習に関する性能比較では master をベースにして, fastTransEが 3倍くらい速いという結果を得ています
+手元での性能比較をは master をベースにして, coroutine が 15% くらい高速で、fastTransEが 30%くらい速いという結果を得ています
 
-- FB15Kの学習時間  (n=50 CPU CORE(thread)=4 CPU=Intel Xeon 3.0GHz) : データをロードする時間を含む。うーん、CPUが欲しい
-  - master : 202秒
-  - coroutine : 148秒
-  - fastTransE : 63秒  
-
-https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。
+https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないので、怪しい気がします
