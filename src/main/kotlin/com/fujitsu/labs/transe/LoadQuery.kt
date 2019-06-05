@@ -32,60 +32,34 @@ class LoadQuery(fileName: String) {
                 if (isVar(record[0])) {
                     val variable = parseVar(record[0])
                     head = variable.first
-                    relation = record[1]
-                    if (!relation!!.startsWith("http")) {
-                        relation = "ex:" + relation
-                    }
-                    tail = record[2]
-                    if (!tail!!.startsWith("http")) {
-                        tail = "ex:" + tail
-                    }
+                    relation = fixURI(record[1])
+                    tail = fixURI(record[2])
                     expList.add(Exp(head!!, record[1], record[2], head!!, "head", variable.second.toDouble()))
                     queryString = queryString + "?$head $relation $tail .\n"
                 } else if (isVar(record[1])) {
                     val variable = parseVar(record[1])
                     relation = variable.first
-                    head = record[0]
-                    if (!head!!.startsWith("http")) {
-                        head = "ex:" + head
-                    }
-                    tail = record[2]
-                    if (!tail!!.startsWith("http")) {
-                        tail = "ex:" + tail
-                    }
+                    head = fixURI(record[0])
+                    tail = fixURI(record[2])
                     expList.add(Exp(record[0], relation!!, record[2], relation!!, "relation", variable.second.toDouble()))
                     queryString = queryString + "$head ?$relation $tail .\n"
                 } else if (isVar(record[2])) {
                     val variable = parseVar(record[2])
                     tail = variable.first
-                    head = record[0]
-                    if (!head!!.startsWith("http")) {
-                        head = "ex:" + head
-                    }
-                    relation = record[1]
-                    if (!relation!!.startsWith("http")) {
-                        relation = "ex:" + relation
-                    }
+                    head = fixURI(record[0])
+                    relation = fixURI(record[1])
                     expList.add(Exp(record[0], record[1], tail!!, tail!!, "tail", variable.second.toDouble()))
                     queryString = queryString + "$head $relation ?$tail .\n"
                 } else {
-                    head = record[0]
-                    if (!isVar0(head!!) && !head!!.startsWith("http")) {
-                        head = "ex:" + head
-                    }
-                    relation = record[1]
-                    if (!isVar0(relation!!) && !relation!!.startsWith("http")) {
-                        relation = "ex:" + relation
-                    }
-                    tail = record[2]
-                    if (!isVar0(tail!!) && !tail!!.startsWith("http")) {
-                        tail = "ex:" + tail
-                    }
+                    head = fixURI0(record[0])
+                    relation = fixURI0(record[1])
+                    tail = fixURI0(record[2])
                     queryString = queryString + "$head $relation $tail .\n"
                 }
                 record = csvReader.readNext()
             }
             queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
+	    logger.debug(queryString)
             csvReader.close()
         } catch (e: IOException) {
             logger.error("Reading CSV Error!")
@@ -113,4 +87,22 @@ class LoadQuery(fileName: String) {
     fun getQueryString() = queryString
 
     fun getExps() = expList
+
+    private fun fixURI(str: String): String {
+        if (!str.startsWith("http")) {
+            return "ex:" + str
+        } else {
+            return "<$str>"
+        }
+    }
+
+    private fun fixURI0(str: String): String {
+        if (isVar0(str)) {
+            return str
+        } else if (!str.startsWith("http")) {
+            return "ex:" + str
+        } else {
+            return "<$str>"
+        }
+    }
 }

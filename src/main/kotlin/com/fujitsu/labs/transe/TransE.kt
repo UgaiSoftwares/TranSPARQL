@@ -8,8 +8,6 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
-import org.apache.commons.lang3.tuple.ImmutableTriple
-import org.apache.commons.lang3.tuple.Triple
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.ops.transforms.Transforms
 import org.nd4j.linalg.factory.Nd4j
@@ -221,22 +219,22 @@ class TransE {
         }
 
         for (triple in triples) {
-            if (!leftEntity.containsKey(relation2id[triple.right])) {
-                leftEntity[relation2id[triple.right]!!] = mutableMapOf()
+            if (!leftEntity.containsKey(relation2id[triple.third])) {
+                leftEntity[relation2id[triple.third]!!] = mutableMapOf()
             }
-            if (!leftEntity[relation2id[triple.right]]!!.containsKey(entity2id[triple.left])) {
-                leftEntity[relation2id[triple.right]]!!.set(entity2id[triple.left]!!, 0)
+            if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
+                leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
             }
-            leftEntity[relation2id[triple.right]]!!.set(entity2id[triple.left]!!,
-                    leftEntity[relation2id[triple.right]]!!.get(entity2id[triple.left])!! + 1)
-            if (!rightEntity.containsKey(relation2id[triple.right]))
-                rightEntity.put(relation2id[triple.right]!!, mutableMapOf())
-            if (!rightEntity[relation2id[triple.right]]!!.containsKey(entity2id[triple.middle])) {
-                rightEntity[relation2id[triple.right]]!!.set(entity2id[triple.middle]!!, 0)
+            leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!,
+                    leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1)
+            if (!rightEntity.containsKey(relation2id[triple.third]))
+                rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
+            if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
+                rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
             }
-            rightEntity[relation2id[triple.right]]?.put(entity2id[triple.middle]!!,
-                    rightEntity[relation2id[triple.right]]!!.get(entity2id[triple.middle])!! + 1)
-            add(entity2id[triple.left]!!, entity2id[triple.middle]!!, relation2id[triple.right]!!)
+            rightEntity[relation2id[triple.third]]?.put(entity2id[triple.second]!!,
+                    rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
+            add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
 
         for (i in 0 until relationNum) {
@@ -297,12 +295,12 @@ class TransE {
                     if (method != 0)
                         pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
                     if (randMax(1000) < pr) {
-                        while (ok.contains(ImmutableTriple(fbH[i], fbR[i], j))) {
+                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
                             j = randMax(entityNum)
                         }
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
-                        while (ok.contains(ImmutableTriple(j, fbR[i], fbL[i])))
+                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
@@ -399,6 +397,6 @@ class TransE {
         fbH.add(e1)
         fbR.add(r)
         fbL.add(e2)
-        ok.add(ImmutableTriple(e1, r, e2))
+        ok.add(Triple(e1, r, e2))
     }
 }
