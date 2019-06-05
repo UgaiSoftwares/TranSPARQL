@@ -1,7 +1,7 @@
 package com.fujitsu.labs.transe
 import com.opencsv.CSVReader
-import org.apache.commons.lang3.tuple.ImmutableTriple
-import org.apache.commons.lang3.tuple.Triple
+//import org.apache.commons.lang3.tuple.ImmutableTriple
+//import org.apache.commons.lang3.tuple.Triple
 import java.io.BufferedReader
 import java.io.FileReader
 import java.io.IOException
@@ -41,7 +41,7 @@ class LoadCSV(fileName: String) {
                 entitySet.add(record[0])
                 entitySet.add(record[2])
                 relationSet.add(record[1])
-                tripleSet.add(ImmutableTriple(record[0], record[2], record[1]))
+                tripleSet.add(Triple(record[0], record[2], record[1]))
                 var head = record[0]
                 if (!head.startsWith("http")) {
                     head = "http://ex.com/" + head
