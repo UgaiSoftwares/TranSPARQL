@@ -18,6 +18,7 @@ import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import java.util.Properties
 import java.util.concurrent.ThreadLocalRandom
+import java.util.SplittableRandom
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -27,6 +28,7 @@ class TransE {
 
     private val logger = KotlinLogging.logger {}
     private val l1Flag: Boolean
+    private val srandom = SplittableRandom(System.currentTimeMillis())
 
     /**
      * dimension
@@ -351,10 +353,8 @@ class TransE {
         val batchsize = fbH.size / nbatches
         logger.debug("batchsize: $batchsize")
         for (epoch in 0 until nepoch) {
-            runBlocking {
             res = 0.0
             for (batch in 0 until nbatches) {
-            launch(Dispatchers.Default) {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
                 for (k in 0 until batchsize) {
@@ -381,9 +381,7 @@ class TransE {
                 relationVec = relationTmp
                 entityVec = entityTmp
             }
-            }
             logger.info("epoch:$epoch $res")
-            }
         }
     }
 
@@ -461,7 +459,7 @@ class TransE {
             }
     }
 
-    private fun randMax(x: Int): Int = (ThreadLocalRandom.current().nextDouble() * x).toInt()
+    private fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
     private fun add(e1: Int, e2: Int, r: Int) {
         fbH.add(e1)
