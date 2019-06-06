@@ -59,7 +59,7 @@ class LoadQuery(fileName: String) {
                 record = csvReader.readNext()
             }
             queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
-	    logger.debug(queryString)
+        logger.debug(queryString)
             csvReader.close()
         } catch (e: IOException) {
             logger.error("Reading CSV Error!")
