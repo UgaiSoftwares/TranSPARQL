@@ -17,6 +17,7 @@ import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import java.util.Properties
+import java.util.concurrent.ThreadLocalRandom
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -321,14 +322,24 @@ class TransE {
     fun run() {
         relationVec = Array(relationNum) { DoubleArray(n) }
         for (i in 0 until relationNum) {
-            for (ii in 0 until n)
+            runBlocking {
+            for (ii in 0 until n) {
+		launch(Dispatchers.Default) {
                 relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+		}
+	    }
+            }
             norm(relationVec[i])
         }
         entityVec = Array(entityNum) { DoubleArray(n) }
         for (i in 0 until entityNum) {
-            for (ii in 0 until n)
+            runBlocking {
+            for (ii in 0 until n) {
+		launch(Dispatchers.Default) {
                 entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+		}
+		}
+            }
             norm(entityVec[i])
         }
         bfgs()
@@ -420,7 +431,7 @@ class TransE {
         }
     }
 
-    private fun rand(min: Double, max: Double): Double = min + (max - min) * Math.random()
+    private fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
 
     private fun normal(x: Double, miu: Double, sigma: Double): Double {
         return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
@@ -450,7 +461,7 @@ class TransE {
             }
     }
 
-    private fun randMax(x: Int): Int = (Math.random() * x).toInt()
+    private fun randMax(x: Int): Int = (ThreadLocalRandom.current().nextDouble() * x).toInt()
 
     private fun add(e1: Int, e2: Int, r: Int) {
         fbH.add(e1)
