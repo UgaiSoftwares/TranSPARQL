@@ -46,8 +46,10 @@ query.csvは
 - master : ベタな実装で　ほぼ　https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp　のパクリです。初期化の部分などでthreadを使って高速化しています。
 - fastTransE: threadを使って、高速化を図っています。https://github.com/thunlp/Fast-TransX/blob/master/transE/transE.cppのやり方をまねています。
 
-手元での学習に関する性能比較では master をベースにして, fastTransEが 30%くらい速いという結果を得ています
+手元での学習に関する性能比較では master をベースにして, fastTransEが 3倍くらい速いという結果を得ています
 
-- FB15Kの学習時間  63秒  (n=50 CPU CORE(thread)=4 CPU=Intel Xeon 3.0GHz) : データをロードする時間を含む。うーん、CPUが欲しい
+- FB15Kの学習時間  (n=50 CPU CORE(thread)=4 CPU=Intel Xeon 3.0GHz) : データをロードする時間を含む。うーん、CPUが欲しい
+  - master : 202秒
+  - fastTransE : 63秒  
 
 https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。
