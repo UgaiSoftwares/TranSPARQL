@@ -44,7 +44,7 @@ query.csvは
 
 - 現在 master, fastTransE の2つのブランチがあります。
 - master : ベタな実装で　ほぼ　https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp　のパクリです。初期化の部分などでthreadを使って高速化しています。
-- fastTransE: threadを使って、高速化を図っています。https://github.com/thunlp/Fast-TransX/blob/master/transE/transE.cppのやり方をまねています。
+- fastTransE: threadを使って、高速化を図っています。https://github.com/thunlp/Fast-TransX/blob/master/transE/transE.cpp のやり方をまねていますが、アルゴリズムは変更していません
 
 手元での学習に関する性能比較では master をベースにして, fastTransEが 3倍くらい速いという結果を得ています
 
