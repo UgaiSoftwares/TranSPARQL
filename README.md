@@ -42,14 +42,16 @@ query.csvは
 
 動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
 
-- 現在 master, fastTransE の2つのブランチがあります。
+- 現在 master, coroutine, fastTransE の3つのブランチがあります。
 - master : ベタな実装で　ほぼ　https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp　のパクリです。初期化の部分などでthreadを使って高速化しています。
+- coroutine: threadを使って、高速化を図っています。乱数発生器を高速なものに入れ替えるなどの工夫も行っています。アルゴリズム的にはmasterと同じです
 - fastTransE: threadを使って、高速化を図っています。https://github.com/thunlp/Fast-TransX/blob/master/transE/transE.cpp のアルゴリズムを採用しています
 
 手元での学習に関する性能比較では master をベースにして, fastTransEが 3倍くらい速いという結果を得ています
 
 - FB15Kの学習時間  (n=50 CPU CORE(thread)=4 CPU=Intel Xeon 3.0GHz) : データをロードする時間を含む。うーん、CPUが欲しい
   - master : 202秒
+  - coroutine : 148秒
   - fastTransE : 63秒  
 
 https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。
