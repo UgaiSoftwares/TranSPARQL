@@ -1,73 +1,69 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.apache.jena.rdf.model.Model
-import org.apache.jena.rdf.model.ModelFactory
 
 /**
  * 予測結果で拡張したRDFモデル.
  */
-class ExtendedModel(transE: TransE, val model0: Model, expList: MutableList<Exp>) {
+class ExtendedModel(transE: TransE, val model: Model, expList: MutableList<Exp>) {
     private val logger = KotlinLogging.logger {}
-
-    /**
-     * 拡張されたモデル
-     */
-    val model: Model
-
-    /**
-     * 予測結果のマップ
-     */
-    val predictMap: Map<String, Map<String, Double>>
+    val predictMap: Map<String, MutableMap<String, Double>>
 
     init {
         logger.debug("Start Predictions...")
-        model = ModelFactory.createDefaultModel().add(model0)
-        predictMap = mutableMapOf()
-        runBlocking {
-            expList.forEach { exp ->
-                launch(Dispatchers.Default) {
-                    logger.info("Start(${exp.valName})")
-                    predictMap[exp.valName] = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-                    logger.info("End(${exp.valName})")
-                }
-            }
-        }
+        predictMap = expList.map { exp -> exp.valName to transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score) }.toMap()
         logger.debug("End Predictions...")
         expList.forEach { exp ->
             if (exp.varLocation.equals("tail")) {
-                val head = fixURI(exp.head)
-                val relation = fixURI(exp.relation)
+                var head = exp.head
+                if (!head.startsWith("http")) {
+                    head = "http://ex.com/" + head
+                }
+                var relation = exp.relation
+                if (!relation.startsWith("http")) {
+                    relation = "http://ex.com/" + relation
+                }
                 predictMap[exp.valName]!!.forEach {
-                    val tail = fixURI(it.key)
+                    var tail = it.key
+                    if (!tail.startsWith("http")) {
+                        tail = "http://ex.com/" + tail
+                    }
                     model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
                 }
             } else if (exp.varLocation.equals("head")) {
-                val tail = fixURI(exp.tail)
-                val relation = fixURI(exp.relation)
+                var tail = exp.tail
+                if (!tail.startsWith("http")) {
+                    tail = "http://ex.com/" + tail
+                }
+                var relation = exp.relation
+                if (!relation.startsWith("http")) {
+                    relation = "http://ex.com/" + relation
+                }
                 predictMap[exp.valName]!!.forEach {
-                    val head = fixURI(it.key)
+                    var head = it.key
+                    if (!head.startsWith("http")) {
+                        head = "http://ex.com/" + head
+                    }
                     model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
                 }
             } else if (exp.varLocation.equals("relation")) {
-                val head = fixURI(exp.head)
-                val tail = fixURI(exp.tail)
+                var head = exp.head
+                if (!head.startsWith("http")) {
+                    head = "http://ex.com/" + head
+                }
+                var tail = exp.tail
+                if (!tail.startsWith("http")) {
+                    tail = "http://ex.com/" + tail
+                }
                 predictMap[exp.valName]!!.forEach {
-                    val relation = fixURI(it.key)
+                    var relation = it.key
+                    if (!relation.startsWith("http")) {
+                        relation = "http://ex.com/" + relation
+                    }
                     model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
                 }
             }
         }
-    }
-
-    private fun fixURI(str: String): String {
-//        if (!str.startsWith("http")) {
-//            return "http://ex.com/" + str
-//        } else {
-        return str
-//        }
     }
 }

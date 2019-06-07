@@ -3,19 +3,56 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import org.nd4j.linalg.api.ndarray.INDArray
+import org.nd4j.linalg.ops.transforms.Transforms
+import org.nd4j.linalg.factory.Nd4j
+import java.util.Properties
 
 /**
  * TransRを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
-class TransR : Embedding() {
+class TransR {
 
     private val logger = KotlinLogging.logger {}
+    private val l1Flag: Boolean
+    /**
+     * Dimension
+     */
+    private var n: Int
+    private var method: Int
+    private var rate: Double
+    private var margin: Double
 
+    /**
+     *  学習がヘッドのエンティティの数/nbatches 回動くので, エンティティの数が少ない場合は nbatches も小さくする
+     */
+    private val nbatches: Int
+    private val nepoch: Int
+
+    private var relationNum: Int = 0
+    private var entityNum: Int = 0
+    private val relation2id: MutableMap<String, Int> = mutableMapOf()
+    private val entity2id: MutableMap<String, Int> = mutableMapOf()
+    private val entity2num: MutableMap<Int, Int> = mutableMapOf()
+    private val id2entity: MutableMap<Int, String> = mutableMapOf()
+    private val id2relation: MutableMap<Int, String> = mutableMapOf()
     private val leftEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
     private val rightEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
+    private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
+    private val rightNum: MutableMap<Int, Double?> = mutableMapOf()
+    private val ok: MutableList<Triple<Int, Int, Int>> = mutableListOf()
+    private var res: Double = 0.0
+    private val fbH: MutableList<Int> = mutableListOf()
+    private val fbL: MutableList<Int> = mutableListOf()
+    private val fbR: MutableList<Int> = mutableListOf()
+
+    private var relationVec: Array<DoubleArray> = arrayOf()
+    var entityVec: Array<DoubleArray> = arrayOf()
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
+    private var entityNdMap: MutableMap<String, INDArray>? = null
+    private var relationNdMap: MutableMap<String, INDArray>? = null
     private var leftMean: MutableMap<Int, Double> = mutableMapOf()
     private var rightMean: MutableMap<Int, Double> = mutableMapOf()
     private var leftVar: MutableMap<Int, Double> = mutableMapOf()
@@ -25,27 +62,29 @@ class TransR : Embedding() {
     private var m: Int = 0
 
     init {
-        m = n
+        val property = Properties()
+        property.load(ClassLoader.getSystemResource("params.properties").openStream())
+        rate = property.getProperty("rate").toDouble()
+        method = property.getProperty("method").toInt()
+        margin = property.getProperty("margin").toDouble()
+        n = property.getProperty("n").toInt()
+        l1Flag = property.getProperty("l1Flag").toBoolean()
+        nbatches = property.getProperty("nbatches").toInt()
+        nepoch = property.getProperty("nepoch").toInt()
         logger.debug(property.toString())
     }
 
-    override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
-        entityNum = entities.size
-        relationNum = relations.size
-        runBlocking {
-            launch {
-                for (i in 0 until entities.size) {
-                    entity2id[entities[i]] = i
-                    id2entity[i] = entities[i]
-                }
-            }
-            launch {
-                for (i in 0 until relations.size) {
-                    relation2id[relations[i]] = i
-                    id2relation[i] = relations[i]
-                }
-            }
+    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>) {
+        for (i in 0 until entities.size) {
+            entity2id[entities[i]] = i
+            id2entity[i] = entities[i]
         }
+        entityNum = entities.size
+        for (i in 0 until relations.size) {
+            relation2id[relations[i]] = i
+            id2relation[i] = relations[i]
+        }
+        relationNum = relations.size
         for (triple in triples) {
             if (!entity2num.containsKey(entity2id[triple.first])) {
                 entity2num[entity2id[triple.first]!!] = 0
@@ -70,41 +109,34 @@ class TransR : Embedding() {
             rightEntity[relation2id[triple.third]!!]!![entity2id[triple.second]!!]!!.add(entity2id[triple.first]!!)
             add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
-        runBlocking {
-            launch {
-                for (i in 0 until relationNum) {
-                    var sum1 = 0.0
-                    var sum2 = 0.0
-                    var sum3 = 0.0
-                    leftEntity[i]!!.forEach {
-                        sum1 += 1.0
-                        sum2 += it.value.size.toDouble()
-                        sum3 += sqr(it.value.size.toDouble())
+        for (i in 0 until relationNum) {
+            var sum1 = 0.0
+            var sum2 = 0.0
+            var sum3 = 0.0
+            leftEntity[i]!!.forEach {
+                sum1 += 1.0
+                sum2 += it.value.size.toDouble()
+                sum3 += sqr(it.value.size.toDouble())
 
-                    }
-                    leftMean[i] = sum2 / sum1
-                    leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
-                }
             }
-            launch {
-                for (i in 0 until relationNum) {
-                    var sum1 = 0.0
-                    var sum2 = 0.0
-                    var sum3 = 0.0
-                    rightEntity[i]!!.forEach {
-                        sum1 += 1.0
-                        sum2 += it.value.size.toDouble()
-                        sum3 += sqr(it.value.size.toDouble())
+            leftMean[i] = sum2 / sum1
+            leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
+        }
+        for (i in 0 until relationNum) {
+            var sum1 = 0.0
+            var sum2 = 0.0
+            var sum3 = 0.0
+            rightEntity[i]!!.forEach {
+                sum1 += 1.0
+                sum2 += it.value.size.toDouble()
+                sum3 += sqr(it.value.size.toDouble())
 
-                    }
-                    rightMean[i] = sum2 / sum1
-                    rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
-                }
             }
+            rightMean[i] = sum2 / sum1
+            rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
         }
         logger.info("relationNum=${relationNum}")
         logger.info("entityNum=${entityNum}")
-        return this
     }
 
     private fun calcSum(e1: Int, e2: Int, rel: Int, same: Int): Double {
@@ -126,36 +158,30 @@ class TransR : Embedding() {
         return sum
     }
 
-    override fun run() {
+    fun run() {
+        m = n
+        a = Array(relationNum) { Array(n) { DoubleArray(m) } }
         relationVec = Array(relationNum) { DoubleArray(n) }
         entityVec = Array(entityNum) { DoubleArray(n) }
-        a = Array(relationNum) { Array(n) { DoubleArray(m) } }
-        runBlocking {
-            for (i in 0 until relationNum) {
-                launch {
-                    for (jj in 0 until n) {
-                        for (ii in 0 until m) {
-                            if (ii == jj)
-                                a[i][jj][ii] = 1.0
-                            else
-                                a[i][jj][ii] = 0.0
-                        }
-                    }
+
+        for (i in 0 until relationNum) {
+            for (jj in 0 until n) {
+                for (ii in 0 until m) {
+                    if (ii == jj)
+                        a[i][jj][ii] = 1.0
+                    else
+                        a[i][jj][ii] = 0.0
                 }
             }
-            for (i in 0 until relationNum) {
-                launch {
-                    for (ii in 0 until m)
-                        relationVec[i][ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
-                }
-            }
-            for (i in 0 until entityNum) {
-                launch {
-                    for (ii in 0 until n)
-                        entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-                    norm(entityVec[i])
-                }
-            }
+        }
+        for (i in 0 until relationNum) {
+            for (ii in 0 until m)
+                relationVec[i][ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
+        }
+        for (i in 0 until entityNum) {
+            for (ii in 0 until n)
+                entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+            norm(entityVec[i])
         }
 
         bfgs()
@@ -163,15 +189,15 @@ class TransR : Embedding() {
 
     private fun bfgs() {
         res = 0.0
-        val batchSize = fbH.size / nbatches
-        logger.info("batchsize : ${batchSize}")
+        val batchsize = fbH.size / nbatches
+        logger.info("batchsize : ${batchsize}")
         relationTmp = relationVec.clone()
         entityTmp = entityVec.clone()
         aTmp = a.clone()
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
-                for (k in 0 until batchSize) {
+                for (k in 0 until batchsize) {
                     val i = randMax(fbH.size)
                     var j = randMax(entityNum)
                     var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
@@ -266,9 +292,47 @@ class TransR : Embedding() {
         }
     }
 
+    private fun norm(a: DoubleArray) {
+        val x = vecLen(a)
+        if (x > 1)
+            for (ii in a.indices)
+                a[ii] /= x
+    }
+
+    private fun add(x: Int, y: Int, z: Int) {
+        fbH.add(x)
+        fbR.add(z)
+        fbL.add(y)
+        ok.add(Triple(x, z, y))
+    }
+
+    private fun vecLen(a: DoubleArray): Double {
+        return Math.sqrt(a.sumByDouble { it })
+    }
+
 
     private fun sqr(x: Double): Double {
         return x * x
     }
+
+    private fun randn(miu: Double, sigma: Double, min: Double, max: Double): Double {
+        var x: Double
+        var y: Double
+        var dScope: Double
+        do {
+            x = rand(min, max)
+            y = normal(x, miu, sigma)
+            dScope = rand(0.0, normal(miu, miu, sigma))
+        } while (dScope > y)
+        return x
+    }
+
+    private fun normal(x: Double, miu: Double, sigma: Double): Double {
+        return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
+    }
+
+    private fun rand(min: Double, max: Double): Double = min + (max - min) * Math.random()
+
+    private fun randMax(x: Int): Int = (Math.random() * x).toInt()
 
 }

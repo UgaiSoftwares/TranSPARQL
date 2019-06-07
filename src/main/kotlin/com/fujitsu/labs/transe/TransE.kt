@@ -15,13 +15,16 @@ import java.util.Properties
 
 /**
  * TransEを用いた学習、予測を行うクラス.
- * @author ugai
+ * @author ugai@fujitsu.com
  */
 class TransE {
 
     private val logger = KotlinLogging.logger {}
     private val l1Flag: Boolean
-    private val n: Int // dimension
+    /**
+     * Dimension
+     */
+    private val n: Int
     private val method: Int
     private val rate: Double
     private val margin: Double
@@ -120,11 +123,11 @@ class TransE {
         val vecC = vecA!!.add(vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-        entityMap.forEach {
-            map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+            entityMap.forEach {
+                map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+            }
         }
-        }
-            return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
     }
 
     /**
