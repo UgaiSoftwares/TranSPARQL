@@ -1,4 +1,5 @@
 package com.fujitsu.labs.transe
+
 import com.opencsv.CSVReader
 import java.io.BufferedReader
 import java.io.FileReader
@@ -59,7 +60,7 @@ class LoadQuery(fileName: String) {
                 record = csvReader.readNext()
             }
             queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
-        logger.debug(queryString)
+            logger.debug(queryString)
             csvReader.close()
         } catch (e: IOException) {
             logger.error("Reading CSV Error!")
