@@ -45,11 +45,9 @@ abstract class Embedding {
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
 
-
     private var entityNdMap0: Map<String, INDArray> = mapOf()
     private var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
-
 
     private fun getEntityNdMap(): Map<String, INDArray> {
         if (entityNdMap0.isEmpty()) {
@@ -76,10 +74,8 @@ abstract class Embedding {
         nepoch = property.getProperty("nepoch").toInt()
     }
 
-
     abstract fun run()
     abstract fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): Embedding
-
 
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
         if (location.equals("tail")) {
@@ -262,6 +258,4 @@ abstract class Embedding {
         }
         oos.close()
     }
-
-
 }

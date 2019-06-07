@@ -186,5 +186,4 @@ class TransE : Embedding() {
             gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
         }
     }
-
 }
