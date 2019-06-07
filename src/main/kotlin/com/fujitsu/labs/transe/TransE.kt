@@ -271,8 +271,6 @@ class TransE {
     fun run() {
         relationVec = Array(relationNum) { DoubleArray(n) }
         entityVec = Array(entityNum) { DoubleArray(n) }
-//        relationTmp = Array(relationNum) { DoubleArray(n) }
-//        entityTmp = Array(entityNum) { DoubleArray(n) }
         for (i in 0 until relationNum) {
             for (ii in 0 until n)
                 relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
