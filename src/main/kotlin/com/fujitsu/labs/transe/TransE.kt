@@ -11,6 +11,11 @@ import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.ops.transforms.Transforms
 import org.nd4j.linalg.factory.Nd4j
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
+
 import java.util.Properties
 
 /**
@@ -39,8 +44,8 @@ class TransE {
     private var entityNum: Int = 0
     private val relation2id: MutableMap<String, Int> = mutableMapOf()
     private val entity2id: MutableMap<String, Int> = mutableMapOf()
-    private val id2entity: MutableMap<Int, String> = mutableMapOf()
-    private val id2relation: MutableMap<Int, String> = mutableMapOf()
+    private var id2entity: MutableMap<Int, String> = mutableMapOf()
+    private var id2relation: MutableMap<Int, String> = mutableMapOf()
     private val leftEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
     private val rightEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
     private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
@@ -243,7 +248,7 @@ class TransE {
         for (i in 0 until relationNum) {
             var sum1 = 0.0
             var sum2 = 0.0
-            for ((key, value) in leftEntity[i]!!) {
+            for (value in leftEntity[i]!!.values) {
                 sum1++
                 sum2 += value
             }
@@ -252,7 +257,7 @@ class TransE {
         for (i in 0 until relationNum) {
             var sum1 = 0.0
             var sum2 = 0.0
-            for ((key, value) in rightEntity[i]!!) {
+            for (value in rightEntity[i]!!.values) {
                 sum1++
                 sum2 += value
             }
@@ -402,4 +407,35 @@ class TransE {
         fbL.add(e2)
         ok.add(Triple(e1, r, e2))
     }
+
+    fun saveVectors(fileName: String) {
+        val oos = ObjectOutputStream(FileOutputStream(fileName))
+        oos.writeObject(entityVec)
+        oos.writeObject(relationVec)
+        oos.writeObject(id2entity)
+        oos.writeObject(id2relation)
+        oos.close()
+    }
+
+    fun loadVectors(fileName: String) {
+        val oos = ObjectInputStream(FileInputStream(fileName))
+        var x = oos.readObject()
+        when (x) {
+            is Array<*> -> entityVec = x as Array<DoubleArray>
+        }
+        x = oos.readObject()
+        when (x) {
+            is Array<*> -> relationVec = x as Array<DoubleArray>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
+        }
+        oos.close()
+    }
+
 }
