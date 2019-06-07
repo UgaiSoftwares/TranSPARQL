@@ -8,7 +8,7 @@ import org.apache.jena.rdf.model.Model
  */
 class ExtendedModel(transE: TransE, val model: Model, expList: MutableList<Exp>) {
     private val logger = KotlinLogging.logger {}
-    val predictMap: Map<String, MutableMap<String, Double>>
+    val predictMap: Map<String, Map<String, Double>>
 
     init {
         logger.debug("Start Predictions...")
