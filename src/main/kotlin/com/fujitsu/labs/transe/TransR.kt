@@ -3,56 +3,19 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
-import org.nd4j.linalg.api.ndarray.INDArray
-import org.nd4j.linalg.ops.transforms.Transforms
-import org.nd4j.linalg.factory.Nd4j
-import java.util.Properties
 
 /**
  * TransRを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
-class TransR {
+class TransR : Embedding() {
 
     private val logger = KotlinLogging.logger {}
-    private val l1Flag: Boolean
-    /**
-     * Dimension
-     */
-    private var n: Int
-    private var method: Int
-    private var rate: Double
-    private var margin: Double
 
-    /**
-     *  学習がヘッドのエンティティの数/nbatches 回動くので, エンティティの数が少ない場合は nbatches も小さくする
-     */
-    private val nbatches: Int
-    private val nepoch: Int
-
-    private var relationNum: Int = 0
-    private var entityNum: Int = 0
-    private val relation2id: MutableMap<String, Int> = mutableMapOf()
-    private val entity2id: MutableMap<String, Int> = mutableMapOf()
-    private val entity2num: MutableMap<Int, Int> = mutableMapOf()
-    private val id2entity: MutableMap<Int, String> = mutableMapOf()
-    private val id2relation: MutableMap<Int, String> = mutableMapOf()
     private val leftEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
     private val rightEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
-    private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
-    private val rightNum: MutableMap<Int, Double?> = mutableMapOf()
-    private val ok: MutableList<Triple<Int, Int, Int>> = mutableListOf()
-    private var res: Double = 0.0
-    private val fbH: MutableList<Int> = mutableListOf()
-    private val fbL: MutableList<Int> = mutableListOf()
-    private val fbR: MutableList<Int> = mutableListOf()
-
-    private var relationVec: Array<DoubleArray> = arrayOf()
-    var entityVec: Array<DoubleArray> = arrayOf()
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
-    private var entityNdMap: MutableMap<String, INDArray>? = null
-    private var relationNdMap: MutableMap<String, INDArray>? = null
     private var leftMean: MutableMap<Int, Double> = mutableMapOf()
     private var rightMean: MutableMap<Int, Double> = mutableMapOf()
     private var leftVar: MutableMap<Int, Double> = mutableMapOf()
@@ -62,19 +25,10 @@ class TransR {
     private var m: Int = 0
 
     init {
-        val property = Properties()
-        property.load(ClassLoader.getSystemResource("params.properties").openStream())
-        rate = property.getProperty("rate").toDouble()
-        method = property.getProperty("method").toInt()
-        margin = property.getProperty("margin").toDouble()
-        n = property.getProperty("n").toInt()
-        l1Flag = property.getProperty("l1Flag").toBoolean()
-        nbatches = property.getProperty("nbatches").toInt()
-        nepoch = property.getProperty("nepoch").toInt()
         logger.debug(property.toString())
     }
 
-    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>) {
+    override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
         for (i in 0 until entities.size) {
             entity2id[entities[i]] = i
             id2entity[i] = entities[i]
@@ -137,6 +91,7 @@ class TransR {
         }
         logger.info("relationNum=${relationNum}")
         logger.info("entityNum=${entityNum}")
+        return this
     }
 
     private fun calcSum(e1: Int, e2: Int, rel: Int, same: Int): Double {
@@ -158,7 +113,7 @@ class TransR {
         return sum
     }
 
-    fun run() {
+    override fun run() {
         m = n
         a = Array(relationNum) { Array(n) { DoubleArray(m) } }
         relationVec = Array(relationNum) { DoubleArray(n) }
@@ -292,47 +247,9 @@ class TransR {
         }
     }
 
-    private fun norm(a: DoubleArray) {
-        val x = vecLen(a)
-        if (x > 1)
-            for (ii in a.indices)
-                a[ii] /= x
-    }
-
-    private fun add(x: Int, y: Int, z: Int) {
-        fbH.add(x)
-        fbR.add(z)
-        fbL.add(y)
-        ok.add(Triple(x, z, y))
-    }
-
-    private fun vecLen(a: DoubleArray): Double {
-        return Math.sqrt(a.sumByDouble { it })
-    }
-
 
     private fun sqr(x: Double): Double {
         return x * x
     }
-
-    private fun randn(miu: Double, sigma: Double, min: Double, max: Double): Double {
-        var x: Double
-        var y: Double
-        var dScope: Double
-        do {
-            x = rand(min, max)
-            y = normal(x, miu, sigma)
-            dScope = rand(0.0, normal(miu, miu, sigma))
-        } while (dScope > y)
-        return x
-    }
-
-    private fun normal(x: Double, miu: Double, sigma: Double): Double {
-        return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
-    }
-
-    private fun rand(min: Double, max: Double): Double = min + (max - min) * Math.random()
-
-    private fun randMax(x: Int): Int = (Math.random() * x).toInt()
 
 }
