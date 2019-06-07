@@ -9,12 +9,8 @@ import org.apache.jena.rdf.model.ModelFactory
 
 /**
  * 予測結果で拡張したRDFモデル.
- *
- * @param transE 予測モデル.
- * @param model0 拡張対象のRDFモデル.
- * @param expList 予測式のリスト.
  */
-class ExtendedModel(transE: TransE, model0: Model, expList: MutableSet<Exp>) {
+class ExtendedModel(transE: TransE, val model0: Model, expList: MutableList<Exp>) {
     private val logger = KotlinLogging.logger {}
 
     /**
