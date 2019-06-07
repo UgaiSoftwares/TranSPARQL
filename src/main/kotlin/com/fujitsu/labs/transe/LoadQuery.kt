@@ -14,7 +14,7 @@ class LoadQuery {
     private var queryString = ""
     private val expList: MutableList<Exp> = mutableListOf()
 
-    constructor(triples : List<Triple<String, String, String>>) {
+    constructor(triples: List<Triple<String, String, String>>) {
         triples.forEach { record ->
             val head: String
             val relation: String
