@@ -40,7 +40,7 @@ class TransETest {
     fun queryTest() {
         val query = LoadQuery("query.csv")
         println(query.getQueryString())
-        println(query.getExps())
+        println(query.exps)
     }
 
     @org.junit.Test
@@ -62,7 +62,7 @@ class TransETest {
     @org.junit.Test
     fun rdfTest() {
         val csv = LoadCSV("graph.csv")
-        csv.getModel().write(System.out, "TURTLE")
+        csv.model.write(System.out, "TURTLE")
     }
 
     @org.junit.Test
@@ -75,7 +75,7 @@ class TransETest {
         transE.prepare(entities, relations, triples)
         transE.run()
         val query = LoadQuery("query.csv")
-        val exp = query.getExps()[0]
+        val exp = query.exps[0]
         println(exp)
         println(transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
         println(transE.predict(exp.head, exp.relation, "D", "relation", exp.score))
@@ -92,8 +92,8 @@ class TransETest {
         val queryObject = LoadQuery("query.csv")
         transE.prepare(entities, relations, triples)
         transE.run()
-        val exps = queryObject.getExps()
-        val model = csv.getModel()
+        val exps = queryObject.exps
+        val model = csv.model
         val extendedModel = ExtendedModel(transE, model, exps)
         model.write(System.out, "TURTLE")
 

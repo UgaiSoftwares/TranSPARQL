@@ -5,6 +5,7 @@
  */
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
@@ -65,24 +66,29 @@ class TransE : Embedding() {
                     rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
             add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
-
-        for (i in 0 until relationNum) {
-            var sum1 = 0.0
-            var sum2 = 0.0
-            for (value in leftEntity[i]!!.values) {
-                sum1++
-                sum2 += value
+        runBlocking {
+            launch(Dispatchers.Default) {
+                for (i in 0 until relationNum) {
+                    var sum1 = 0.0
+                    var sum2 = 0.0
+                    for (value in leftEntity[i]!!.values) {
+                        sum1++
+                        sum2 += value
+                    }
+                    leftNum.put(i, sum2 / sum1)
+                }
             }
-            leftNum.put(i, sum2 / sum1)
-        }
-        for (i in 0 until relationNum) {
-            var sum1 = 0.0
-            var sum2 = 0.0
-            for (value in rightEntity[i]!!.values) {
-                sum1++
-                sum2 += value
+            launch(Dispatchers.Default) {
+                for (i in 0 until relationNum) {
+                    var sum1 = 0.0
+                    var sum2 = 0.0
+                    for (value in rightEntity[i]!!.values) {
+                        sum1++
+                        sum2 += value
+                    }
+                    rightNum.put(i, sum2 / sum1)
+                }
             }
-            rightNum.put(i, sum2 / sum1)
         }
         logger.info("relationNum=$relationNum")
         logger.info("entityNum=$entityNum")
@@ -92,21 +98,29 @@ class TransE : Embedding() {
     override fun run() {
         relationVec = Array(relationNum) { DoubleArray(n) }
         entityVec = Array(entityNum) { DoubleArray(n) }
-        for (i in 0 until relationNum) {
-            for (ii in 0 until n)
-                relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-            norm(relationVec[i])
-        }
-        for (i in 0 until entityNum) {
-            for (ii in 0 until n)
-                entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-            norm(entityVec[i])
+        runBlocking {
+            for (i in 0 until relationNum) {
+                launch(Dispatchers.Default) {
+                    for (ii in 0 until n) {
+                        relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                    }
+                }
+                norm(relationVec[i])
+            }
+            for (i in 0 until entityNum) {
+                launch(Dispatchers.Default) {
+                    for (ii in 0 until n) {
+                        entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                    }
+                }
+                norm(entityVec[i])
+            }
         }
         bfgs()
     }
 
     private fun bfgs() {
-        logger.info("BFGS:")
+        logger.info("Start BFGS")
         res = 0.0
         val batchsize = fbH.size / nbatches
         logger.debug("batchsize: $batchsize")
@@ -155,28 +169,26 @@ class TransE : Embedding() {
         return sum
     }
 
-    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) = runBlocking {
+    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
         for (ii in 0 until n) {
-            launch {
-                var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
-                if (l1Flag)
-                    if (x > 0)
-                        x = 1.0
-                    else
-                        x = -1.0
-                relationTmp[rel_a][ii] -= -1.0 * rate * x
-                entityTmp[e1_a][ii] -= -1.0 * rate * x
-                entityTmp[e2_a][ii] += -1.0 * rate * x
-                x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
-                if (l1Flag)
-                    if (x > 0)
-                        x = 1.0
-                    else
-                        x = -1.0
-                relationTmp[rel_b][ii] -= rate * x
-                entityTmp[e1_b][ii] -= rate * x
-                entityTmp[e2_b][ii] += rate * x
-            }
+            var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
+            if (l1Flag)
+                if (x > 0)
+                    x = 1.0
+                else
+                    x = -1.0
+            relationTmp[rel_a][ii] -= -1.0 * rate * x
+            entityTmp[e1_a][ii] -= -1.0 * rate * x
+            entityTmp[e2_a][ii] += -1.0 * rate * x
+            x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
+            if (l1Flag)
+                if (x > 0)
+                    x = 1.0
+                else
+                    x = -1.0
+            relationTmp[rel_b][ii] -= rate * x
+            entityTmp[e1_b][ii] -= rate * x
+            entityTmp[e2_b][ii] += rate * x
         }
     }
 
