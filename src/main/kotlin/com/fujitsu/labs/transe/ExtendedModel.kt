@@ -10,7 +10,7 @@ import org.apache.jena.rdf.model.ModelFactory
 /**
  * 予測結果で拡張したRDFモデル.
  */
-class ExtendedModel(transE: TransE, val model0: Model, expList: MutableList<Exp>) {
+class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<Exp>) {
     private val logger = KotlinLogging.logger {}
 
     /**
