@@ -6,14 +6,18 @@ class TransRTest {
     @org.junit.Test
     fun he2() {
         val transE = TransR()
-        val entities = listOf("A", "B", "C", "D")
+        val entities = listOf("http://ex.com/A", "http://ex.com/B", "http://ex.com/C", "http://ex.com/D")
         Assert.assertEquals(4, entities.size)
-        val relations = listOf("r1", "r2")
+        val relations = listOf("http://ex.com/r1", "http://ex.com/r2")
         Assert.assertEquals(2, relations.size)
-        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        val triples = listOf(Triple("http://ex.com/A", "http://ex.com/B", "http://ex.com/r1"), Triple("http://ex.com/A", "http://ex.com/C", "http://ex.com/r1"), Triple("http://ex.com/A", "http://ex.com/D", "http://ex.com/r2"))
         Assert.assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples)
         transE.run()
         println(transE.entityVec[0].toList())
+        Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
+        println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
+        Assert.assertEquals(1, transE.predictTail("http://ex.com/A", "http://ex.com/r1", 0.7).size)
+        println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
     }
 }

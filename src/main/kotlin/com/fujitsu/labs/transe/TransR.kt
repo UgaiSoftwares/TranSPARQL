@@ -25,20 +25,27 @@ class TransR : Embedding() {
     private var m: Int = 0
 
     init {
+        m = n
         logger.debug(property.toString())
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
-        for (i in 0 until entities.size) {
-            entity2id[entities[i]] = i
-            id2entity[i] = entities[i]
-        }
         entityNum = entities.size
-        for (i in 0 until relations.size) {
-            relation2id[relations[i]] = i
-            id2relation[i] = relations[i]
-        }
         relationNum = relations.size
+        runBlocking {
+            launch {
+                for (i in 0 until entities.size) {
+                    entity2id[entities[i]] = i
+                    id2entity[i] = entities[i]
+                }
+            }
+            launch {
+                for (i in 0 until relations.size) {
+                    relation2id[relations[i]] = i
+                    id2relation[i] = relations[i]
+                }
+            }
+        }
         for (triple in triples) {
             if (!entity2num.containsKey(entity2id[triple.first])) {
                 entity2num[entity2id[triple.first]!!] = 0
@@ -63,31 +70,37 @@ class TransR : Embedding() {
             rightEntity[relation2id[triple.third]!!]!![entity2id[triple.second]!!]!!.add(entity2id[triple.first]!!)
             add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
-        for (i in 0 until relationNum) {
-            var sum1 = 0.0
-            var sum2 = 0.0
-            var sum3 = 0.0
-            leftEntity[i]!!.forEach {
-                sum1 += 1.0
-                sum2 += it.value.size.toDouble()
-                sum3 += sqr(it.value.size.toDouble())
+        runBlocking {
+            launch {
+                for (i in 0 until relationNum) {
+                    var sum1 = 0.0
+                    var sum2 = 0.0
+                    var sum3 = 0.0
+                    leftEntity[i]!!.forEach {
+                        sum1 += 1.0
+                        sum2 += it.value.size.toDouble()
+                        sum3 += sqr(it.value.size.toDouble())
 
+                    }
+                    leftMean[i] = sum2 / sum1
+                    leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
+                }
             }
-            leftMean[i] = sum2 / sum1
-            leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
-        }
-        for (i in 0 until relationNum) {
-            var sum1 = 0.0
-            var sum2 = 0.0
-            var sum3 = 0.0
-            rightEntity[i]!!.forEach {
-                sum1 += 1.0
-                sum2 += it.value.size.toDouble()
-                sum3 += sqr(it.value.size.toDouble())
+            launch {
+                for (i in 0 until relationNum) {
+                    var sum1 = 0.0
+                    var sum2 = 0.0
+                    var sum3 = 0.0
+                    rightEntity[i]!!.forEach {
+                        sum1 += 1.0
+                        sum2 += it.value.size.toDouble()
+                        sum3 += sqr(it.value.size.toDouble())
 
+                    }
+                    rightMean[i] = sum2 / sum1
+                    rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
+                }
             }
-            rightMean[i] = sum2 / sum1
-            rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
         }
         logger.info("relationNum=${relationNum}")
         logger.info("entityNum=${entityNum}")
@@ -114,29 +127,35 @@ class TransR : Embedding() {
     }
 
     override fun run() {
-        m = n
-        a = Array(relationNum) { Array(n) { DoubleArray(m) } }
         relationVec = Array(relationNum) { DoubleArray(n) }
         entityVec = Array(entityNum) { DoubleArray(n) }
-
-        for (i in 0 until relationNum) {
-            for (jj in 0 until n) {
-                for (ii in 0 until m) {
-                    if (ii == jj)
-                        a[i][jj][ii] = 1.0
-                    else
-                        a[i][jj][ii] = 0.0
+        a = Array(relationNum) { Array(n) { DoubleArray(m) } }
+        runBlocking {
+            for (i in 0 until relationNum) {
+                launch {
+                    for (jj in 0 until n) {
+                        for (ii in 0 until m) {
+                            if (ii == jj)
+                                a[i][jj][ii] = 1.0
+                            else
+                                a[i][jj][ii] = 0.0
+                        }
+                    }
                 }
             }
-        }
-        for (i in 0 until relationNum) {
-            for (ii in 0 until m)
-                relationVec[i][ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
-        }
-        for (i in 0 until entityNum) {
-            for (ii in 0 until n)
-                entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-            norm(entityVec[i])
+            for (i in 0 until relationNum) {
+                launch {
+                    for (ii in 0 until m)
+                        relationVec[i][ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
+                }
+            }
+            for (i in 0 until entityNum) {
+                launch {
+                    for (ii in 0 until n)
+                        entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                    norm(entityVec[i])
+                }
+            }
         }
 
         bfgs()
@@ -144,15 +163,15 @@ class TransR : Embedding() {
 
     private fun bfgs() {
         res = 0.0
-        val batchsize = fbH.size / nbatches
-        logger.info("batchsize : ${batchsize}")
+        val batchSize = fbH.size / nbatches
+        logger.info("batchsize : ${batchSize}")
         relationTmp = relationVec.clone()
         entityTmp = entityVec.clone()
         aTmp = a.clone()
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
-                for (k in 0 until batchsize) {
+                for (k in 0 until batchSize) {
                     val i = randMax(fbH.size)
                     var j = randMax(entityNum)
                     var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)

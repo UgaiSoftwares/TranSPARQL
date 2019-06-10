@@ -11,8 +11,16 @@ import mu.KotlinLogging
  */
 class LoadQuery {
     private val logger = KotlinLogging.logger {}
+
+    /**
+     * CSVから生成された SPARQL 構文
+     */
     private var queryString = ""
-    private val expList: MutableList<Exp> = mutableListOf()
+
+    /**
+     * CSVから生成された予測構文
+     */
+    val exps: MutableList<Exp> = mutableListOf()
 
     constructor(triples: List<Triple<String, String, String>>) {
         triples.forEach { record ->
@@ -25,21 +33,21 @@ class LoadQuery {
                 head = variable.first
                 relation = fixURI(record.second)
                 tail = fixURI(record.third)
-                expList.add(Exp(head, record.second, record.third, head, "head", variable.second.toDouble()))
+                exps.add(Exp(head, record.second, record.third, head, "head", variable.second.toDouble()))
                 queryString = queryString + "?$head $relation $tail .\n"
             } else if (isVar(record.second)) {
                 val variable = parseVar(record.second)
                 relation = variable.first
                 head = fixURI(record.first)
                 tail = fixURI(record.third)
-                expList.add(Exp(record.first, relation, record.third, relation, "relation", variable.second.toDouble()))
+                exps.add(Exp(record.first, relation, record.third, relation, "relation", variable.second.toDouble()))
                 queryString = queryString + "$head ?$relation $tail .\n"
             } else if (isVar(record.third)) {
                 val variable = parseVar(record.third)
                 tail = variable.first
                 head = fixURI(record.first)
                 relation = fixURI(record.second)
-                expList.add(Exp(record.first, record.second, tail, tail, "tail", variable.second.toDouble()))
+                exps.add(Exp(record.first, record.second, tail, tail, "tail", variable.second.toDouble()))
                 queryString = queryString + "$head $relation ?$tail .\n"
             } else {
                 head = fixURI0(record.first)
@@ -71,21 +79,21 @@ class LoadQuery {
                     head = variable.first
                     relation = fixURI(record[1])
                     tail = fixURI(record[2])
-                    expList.add(Exp(head, record[1], record[2], head, "head", variable.second.toDouble()))
+                    exps.add(Exp(head, record[1], record[2], head, "head", variable.second.toDouble()))
                     queryString = queryString + "?$head $relation $tail .\n"
                 } else if (isVar(record[1])) {
                     val variable = parseVar(record[1])
                     relation = variable.first
                     head = fixURI(record[0])
                     tail = fixURI(record[2])
-                    expList.add(Exp(record[0], relation, record[2], relation, "relation", variable.second.toDouble()))
+                    exps.add(Exp(record[0], relation, record[2], relation, "relation", variable.second.toDouble()))
                     queryString = queryString + "$head ?$relation $tail .\n"
                 } else if (isVar(record[2])) {
                     val variable = parseVar(record[2])
                     tail = variable.first
                     head = fixURI(record[0])
                     relation = fixURI(record[1])
-                    expList.add(Exp(record[0], record[1], tail, tail, "tail", variable.second.toDouble()))
+                    exps.add(Exp(record[0], record[1], tail, tail, "tail", variable.second.toDouble()))
                     queryString = queryString + "$head $relation ?$tail .\n"
                 } else {
                     head = fixURI0(record[0])
@@ -122,8 +130,6 @@ class LoadQuery {
     }
 
     fun getQueryString() = queryString
-
-    fun getExps() = expList
 
     private fun fixURI(str: String): String {
         if (!str.startsWith("http")) {
