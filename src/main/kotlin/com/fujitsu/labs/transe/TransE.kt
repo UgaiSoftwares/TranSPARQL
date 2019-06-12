@@ -69,20 +69,20 @@ class TransE : Embedding() {
         for (i in 0 until relationNum) {
             var sum1 = 0.0
             var sum2 = 0.0
-            for (value in leftEntity[i]!!.values) {
+            leftEntity[i]!!.forEach {
                 sum1++
-                sum2 += value
+                sum2 += it.value
             }
-            leftNum.put(i, sum2 / sum1)
+            leftNum[i] = sum2 / sum1
         }
         for (i in 0 until relationNum) {
             var sum1 = 0.0
             var sum2 = 0.0
-            for (value in rightEntity[i]!!.values) {
+            rightEntity[i]!!.forEach {
                 sum1++
-                sum2 += value
+                sum2 += it.value
             }
-            rightNum.put(i, sum2 / sum1)
+            rightNum[i] = sum2 / sum1
         }
         logger.info("relationNum=$relationNum")
         logger.info("entityNum=$entityNum")
