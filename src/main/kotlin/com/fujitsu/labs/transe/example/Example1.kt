@@ -13,7 +13,6 @@ import org.apache.commons.cli.Options
 import org.apache.commons.cli.DefaultParser
 import kotlin.system.exitProcess
 
-
 private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) {

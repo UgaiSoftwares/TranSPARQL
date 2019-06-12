@@ -1,7 +1,5 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 
 /**
@@ -71,7 +69,6 @@ class TransR : Embedding() {
                 sum1 += 1.0
                 sum2 += it.value.size.toDouble()
                 sum3 += sqr(it.value.size.toDouble())
-
             }
             leftMean[i] = sum2 / sum1
             leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
@@ -84,13 +81,12 @@ class TransR : Embedding() {
                 sum1 += 1.0
                 sum2 += it.value.size.toDouble()
                 sum3 += sqr(it.value.size.toDouble())
-
             }
             rightMean[i] = sum2 / sum1
             rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
         }
-        logger.info("relationNum=${relationNum}")
-        logger.info("entityNum=${entityNum}")
+        logger.info("relationNum=$relationNum")
+        logger.info("entityNum=$entityNum")
         return this
     }
 
@@ -145,7 +141,7 @@ class TransR : Embedding() {
     private fun bfgs() {
         res = 0.0
         val batchsize = fbH.size / nbatches
-        logger.info("batchsize : ${batchsize}")
+        logger.info("batchsize : $batchsize")
         relationTmp = relationVec.clone()
         entityTmp = entityVec.clone()
         aTmp = a.clone()
@@ -162,7 +158,6 @@ class TransR : Embedding() {
                         while (ok.contains(Triple(fbH[i], fbR[i], j)))
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
-
                     } else {
                         while (ok.contains(Triple(j, fbR[i], fbL[i])))
                             j = randMax(entityNum)
@@ -247,9 +242,7 @@ class TransR : Embedding() {
         }
     }
 
-
     private fun sqr(x: Double): Double {
         return x * x
     }
-
 }

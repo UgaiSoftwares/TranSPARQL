@@ -155,9 +155,8 @@ class TransE : Embedding() {
         return sum
     }
 
-    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) = runBlocking {
+    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
         for (ii in 0 until n) {
-            launch {
                 var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
                 if (l1Flag)
                     if (x > 0)
@@ -177,7 +176,6 @@ class TransE : Embedding() {
                 entityTmp[e1_b][ii] -= rate * x
                 entityTmp[e2_b][ii] += rate * x
             }
-        }
     }
 
     private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
@@ -188,5 +186,4 @@ class TransE : Embedding() {
             gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
         }
     }
-
 }
