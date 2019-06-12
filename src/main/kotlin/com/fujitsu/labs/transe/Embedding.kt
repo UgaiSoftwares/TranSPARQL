@@ -103,8 +103,13 @@ abstract class Embedding {
         val vecR1 = entityMap[tail]
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map = relationMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, relationMap[it.key]!!) }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            relationMap.forEach {
+                map[it.key] = Transforms.cosineSim(vecC, relationMap[it.key]!!)
+            }
+        }
+        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
     }
 
     /**
@@ -117,8 +122,13 @@ abstract class Embedding {
         val vecR1 = entityMap[tail]
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, entityMap[it.key]!!) }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            entityMap.forEach {
+                map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+            }
+        }
+        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
     }
 
     /**
@@ -137,7 +147,7 @@ abstract class Embedding {
                 map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
     }
 
     /**
