@@ -169,35 +169,35 @@ class TransE : Embedding() {
         return sum
     }
 
-    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
+    private fun gradient(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
         for (ii in 0 until n) {
-            var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
+            var x = 2.0 * (entityVec[e2A][ii] - entityVec[e1A][ii] - relationVec[relA][ii])
             if (l1Flag)
                 if (x > 0)
                     x = 1.0
                 else
                     x = -1.0
-            relationTmp[rel_a][ii] -= -1.0 * rate * x
-            entityTmp[e1_a][ii] -= -1.0 * rate * x
-            entityTmp[e2_a][ii] += -1.0 * rate * x
-            x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
+            relationTmp[relA][ii] -= -1.0 * rate * x
+            entityTmp[e1A][ii] -= -1.0 * rate * x
+            entityTmp[e2A][ii] += -1.0 * rate * x
+            x = 2.0 * (entityVec[e2B][ii] - entityVec[e1B][ii] - relationVec[relB][ii])
             if (l1Flag)
                 if (x > 0)
                     x = 1.0
                 else
                     x = -1.0
-            relationTmp[rel_b][ii] -= rate * x
-            entityTmp[e1_b][ii] -= rate * x
-            entityTmp[e2_b][ii] += rate * x
+            relationTmp[relB][ii] -= rate * x
+            entityTmp[e1B][ii] -= rate * x
+            entityTmp[e2B][ii] += rate * x
         }
     }
 
-    private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
-        val sum1 = calcSum(e1_a, e2_a, rel_a)
-        val sum2 = calcSum(e1_b, e2_b, rel_b)
+    private fun trainKb(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
+        val sum1 = calcSum(e1A, e2A, relA)
+        val sum2 = calcSum(e1B, e2B, relB)
         if (sum1 + margin > sum2) {
             res += margin + sum1 - sum2
-            gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
+            gradient(e1A, e2A, relA, e1B, e2B, relB)
         }
     }
 
