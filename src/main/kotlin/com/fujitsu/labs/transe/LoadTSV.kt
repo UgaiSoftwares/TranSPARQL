@@ -1,6 +1,8 @@
 package com.fujitsu.labs.transe
 
+import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReader
+import com.opencsv.CSVReaderBuilder
 import java.io.BufferedReader
 import java.io.FileReader
 import java.io.IOException
@@ -34,7 +36,13 @@ class LoadTSV(fileName: String) {
             logger.info("--- Read line by line ---")
 
             fileReader = BufferedReader(FileReader(fileName))
-            csvReader = CSVReader(fileReader, '\t')
+            val parser = CSVParserBuilder()
+                    .withSeparator('\t')
+                    .withIgnoreQuotations(true)
+                    .build()
+            csvReader = CSVReaderBuilder(fileReader)
+                    .withCSVParser(parser)
+                    .build()
 
             var record: Array<String>?
 
