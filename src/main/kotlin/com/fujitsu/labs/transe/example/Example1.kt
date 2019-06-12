@@ -34,7 +34,7 @@ fun main(args: Array<String>) {
     logger.info("RDF Graph Loading...")
     val csv = LoadRDF(cmds[0])
     var transE: Embedding = TransE()
-    if (cmd.hasOption("e") && cmd.getOptionValue("s").equals("TransR")) {
+    if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
         transE = TransR()
     }
     if (cmd.hasOption("s")) {
