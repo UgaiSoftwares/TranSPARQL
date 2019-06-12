@@ -1,5 +1,6 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
@@ -105,8 +106,10 @@ abstract class Embedding {
         val vecC = vecR1.sub(vecA)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            entityMap.forEach {
-                map[it.key] = Transforms.cosineSim(vecC, relationMap[it.key]!!)
+            relationMap.forEach {
+                launch {
+                    map[it.key] = Transforms.cosineSim(vecC, relationMap[it.key]!!)
+                }
             }
         }
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
@@ -125,7 +128,9 @@ abstract class Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityMap.forEach {
-                map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                launch {
+                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                }
             }
         }
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
@@ -144,7 +149,9 @@ abstract class Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityMap.forEach {
-                map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                launch {
+                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                }
             }
         }
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()

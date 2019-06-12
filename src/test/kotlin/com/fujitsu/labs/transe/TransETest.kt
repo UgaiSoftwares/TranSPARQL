@@ -78,8 +78,8 @@ class TransETest {
         val exp = query.exps[0]
         println(exp)
         println(transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
-        println(transE.predict(exp.head, exp.relation, "D", "relation", exp.score))
-        println(transE.predict(exp.head, exp.relation, "D", "head", exp.score))
+        println(transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score))
+        println(transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score))
     }
 
     @org.junit.Test
