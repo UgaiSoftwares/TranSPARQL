@@ -3,6 +3,7 @@ package com.fujitsu.labs.transe.example
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransR
 import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.LoadCSV
 import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.Embedding
@@ -26,22 +27,30 @@ fun main(args: Array<String>) {
     options.addOption("r", true, "format of RDF (default: TURTLE)")
     val parser = DefaultParser()
     val cmd = parser.parse(options, args)
-    val cmds = cmd.args
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()
         formatter.printHelp("TransE [OPTIONS] graph.ttl query.csv", options)
         exitProcess(0)
     }
+    val cmds = cmd.args
     logger.info("RDF Graph Loading...")
-    var lang = "TURTLE"
-    if (cmd.hasOption("r")) {
-        lang = cmd.getOptionValue("r")
-    }
-    val csv = LoadRDF(cmds[0], lang)
-    var transE: Embedding = TransE()
-    if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
-        transE = TransR()
-    }
+    val csv =
+            if (cmd.hasOption("r")) {
+                val lang = cmd.getOptionValue("r")
+                if (lang.equals("CSV")) {
+                    LoadCSV(cmds[0])
+                } else {
+                    LoadRDF(cmds[0], lang)
+                }
+            } else {
+                LoadRDF(cmds[0])
+            }
+    var transE: Embedding =
+            if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
+                TransR()
+            } else {
+                TransE()
+            }
     if (cmd.hasOption("s")) {
         val entities = csv.entities
         val relations = csv.relations

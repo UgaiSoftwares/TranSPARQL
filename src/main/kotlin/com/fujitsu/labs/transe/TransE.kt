@@ -157,25 +157,25 @@ class TransE : Embedding() {
 
     private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
         for (ii in 0 until n) {
-                var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
-                if (l1Flag)
-                    if (x > 0)
-                        x = 1.0
-                    else
-                        x = -1.0
-                relationTmp[rel_a][ii] -= -1.0 * rate * x
-                entityTmp[e1_a][ii] -= -1.0 * rate * x
-                entityTmp[e2_a][ii] += -1.0 * rate * x
-                x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
-                if (l1Flag)
-                    if (x > 0)
-                        x = 1.0
-                    else
-                        x = -1.0
-                relationTmp[rel_b][ii] -= rate * x
-                entityTmp[e1_b][ii] -= rate * x
-                entityTmp[e2_b][ii] += rate * x
-            }
+            var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
+            if (l1Flag)
+                if (x > 0)
+                    x = 1.0
+                else
+                    x = -1.0
+            relationTmp[rel_a][ii] -= -1.0 * rate * x
+            entityTmp[e1_a][ii] -= -1.0 * rate * x
+            entityTmp[e2_a][ii] += -1.0 * rate * x
+            x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
+            if (l1Flag)
+                if (x > 0)
+                    x = 1.0
+                else
+                    x = -1.0
+            relationTmp[rel_b][ii] -= rate * x
+            entityTmp[e1_b][ii] -= rate * x
+            entityTmp[e2_b][ii] += rate * x
+        }
     }
 
     private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
