@@ -2,7 +2,7 @@ package com.fujitsu.labs.transe
 
 import org.junit.Assert
 
-class TrainRTest {
+class TransRTest {
     @org.junit.Test
     fun he2() {
         val transE = TransR()

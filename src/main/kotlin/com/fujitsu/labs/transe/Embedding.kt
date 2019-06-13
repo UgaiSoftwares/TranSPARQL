@@ -45,11 +45,9 @@ abstract class Embedding {
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
 
-
     private var entityNdMap0: Map<String, INDArray> = mapOf()
     private var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
-
 
     private fun getEntityNdMap(): Map<String, INDArray> {
         if (entityNdMap0.isEmpty()) {
@@ -76,10 +74,8 @@ abstract class Embedding {
         nepoch = property.getProperty("nepoch").toInt()
     }
 
-
     abstract fun run()
     abstract fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): Embedding
-
 
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
         if (location.equals("tail")) {
@@ -103,8 +99,13 @@ abstract class Embedding {
         val vecR1 = entityMap[tail]
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map = relationMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, relationMap[it.key]!!) }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            relationMap.forEach {
+                map[it.key] = Transforms.cosineSim(vecC, relationMap[it.key]!!)
+            }
+        }
+        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
     }
 
     /**
@@ -117,8 +118,13 @@ abstract class Embedding {
         val vecR1 = entityMap[tail]
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map = entityMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, entityMap[it.key]!!) }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            entityMap.forEach {
+                map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+            }
+        }
+        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
     }
 
     /**
@@ -137,7 +143,7 @@ abstract class Embedding {
                 map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
     }
 
     /**
@@ -262,6 +268,4 @@ abstract class Embedding {
         }
         oos.close()
     }
-
-
 }

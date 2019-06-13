@@ -69,20 +69,20 @@ class TransE : Embedding() {
         for (i in 0 until relationNum) {
             var sum1 = 0.0
             var sum2 = 0.0
-            for (value in leftEntity[i]!!.values) {
+            leftEntity[i]!!.forEach {
                 sum1++
-                sum2 += value
+                sum2 += it.value
             }
-            leftNum.put(i, sum2 / sum1)
+            leftNum[i] = sum2 / sum1
         }
         for (i in 0 until relationNum) {
             var sum1 = 0.0
             var sum2 = 0.0
-            for (value in rightEntity[i]!!.values) {
+            rightEntity[i]!!.forEach {
                 sum1++
-                sum2 += value
+                sum2 += it.value
             }
-            rightNum.put(i, sum2 / sum1)
+            rightNum[i] = sum2 / sum1
         }
         logger.info("relationNum=$relationNum")
         logger.info("entityNum=$entityNum")
@@ -155,28 +155,26 @@ class TransE : Embedding() {
         return sum
     }
 
-    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) = runBlocking {
+    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
         for (ii in 0 until n) {
-            launch {
-                var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
-                if (l1Flag)
-                    if (x > 0)
-                        x = 1.0
-                    else
-                        x = -1.0
-                relationTmp[rel_a][ii] -= -1.0 * rate * x
-                entityTmp[e1_a][ii] -= -1.0 * rate * x
-                entityTmp[e2_a][ii] += -1.0 * rate * x
-                x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
-                if (l1Flag)
-                    if (x > 0)
-                        x = 1.0
-                    else
-                        x = -1.0
-                relationTmp[rel_b][ii] -= rate * x
-                entityTmp[e1_b][ii] -= rate * x
-                entityTmp[e2_b][ii] += rate * x
-            }
+            var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
+            if (l1Flag)
+                if (x > 0)
+                    x = 1.0
+                else
+                    x = -1.0
+            relationTmp[rel_a][ii] -= -1.0 * rate * x
+            entityTmp[e1_a][ii] -= -1.0 * rate * x
+            entityTmp[e2_a][ii] += -1.0 * rate * x
+            x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
+            if (l1Flag)
+                if (x > 0)
+                    x = 1.0
+                else
+                    x = -1.0
+            relationTmp[rel_b][ii] -= rate * x
+            entityTmp[e1_b][ii] -= rate * x
+            entityTmp[e2_b][ii] += rate * x
         }
     }
 
@@ -188,5 +186,4 @@ class TransE : Embedding() {
             gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
         }
     }
-
 }
