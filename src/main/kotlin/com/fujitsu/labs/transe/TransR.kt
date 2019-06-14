@@ -1,5 +1,6 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
@@ -8,7 +9,7 @@ import mu.KotlinLogging
  * TransRを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
-class TransR : Embedding() {
+class TransR : Embedding {
 
     private val logger = KotlinLogging.logger {}
 
@@ -24,7 +25,11 @@ class TransR : Embedding() {
     private var aTmp: Array<Array<DoubleArray>> = arrayOf()
     private var m: Int = 0
 
-    init {
+    constructor(fileName: String) : super(fileName) {
+        m = n
+    }
+
+    constructor() : super() {
         m = n
         logger.debug(property.toString())
     }
@@ -131,8 +136,8 @@ class TransR : Embedding() {
         entityVec = Array(entityNum) { DoubleArray(n) }
         a = Array(relationNum) { Array(n) { DoubleArray(m) } }
         runBlocking {
-            for (i in 0 until relationNum) {
-                launch {
+            launch(Dispatchers.Default) {
+                for (i in 0 until relationNum) {
                     for (jj in 0 until n) {
                         for (ii in 0 until m) {
                             if (ii == jj)
@@ -143,21 +148,20 @@ class TransR : Embedding() {
                     }
                 }
             }
-            for (i in 0 until relationNum) {
-                launch {
+            launch(Dispatchers.Default) {
+                for (i in 0 until relationNum) {
                     for (ii in 0 until m)
                         relationVec[i][ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
                 }
             }
-            for (i in 0 until entityNum) {
-                launch {
+            launch(Dispatchers.Default) {
+                for (i in 0 until entityNum) {
                     for (ii in 0 until n)
                         entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
                     norm(entityVec[i])
                 }
             }
         }
-
         bfgs()
     }
 
@@ -181,7 +185,6 @@ class TransR : Embedding() {
                         while (ok.contains(Triple(fbH[i], fbR[i], j)))
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
-
                     } else {
                         while (ok.contains(Triple(j, fbR[i], fbL[i])))
                             j = randMax(entityNum)
@@ -231,10 +234,22 @@ class TransR : Embedding() {
                     x = 1.0
                 else
                     x = -1.0
-            for (jj in 0 until n) {
-                aTmp[rel][jj][ii] -= belta * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
-                entityTmp[e1][jj] -= belta * rate * x * a[rel][jj][ii]
-                entityTmp[e2][jj] += belta * rate * x * a[rel][jj][ii]
+            runBlocking {
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        aTmp[rel][jj][ii] -= belta * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
+                    }
+                }
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        entityTmp[e1][jj] -= belta * rate * x * a[rel][jj][ii]
+                    }
+                }
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        entityTmp[e2][jj] += belta * rate * x * a[rel][jj][ii]
+                    }
+                }
             }
             relationTmp[rel][ii] -= same * belta * rate * x
         }

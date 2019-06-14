@@ -1,5 +1,6 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.nd4j.linalg.api.ndarray.INDArray
@@ -9,6 +10,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import java.io.InputStream
 import java.util.Properties
 import java.util.concurrent.ThreadLocalRandom
 import java.util.SplittableRandom
@@ -64,8 +66,12 @@ abstract class Embedding {
         return relationNdMap0
     }
 
-    init {
-        property.load(ClassLoader.getSystemResource("params.properties").openStream())
+    constructor() : this(ClassLoader.getSystemResource("params.properties").openStream())
+
+    constructor(fileName: String) : this(FileInputStream(fileName))
+
+    private constructor(stream: InputStream) {
+        property.load(stream)
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()
         margin = property.getProperty("margin").toDouble()
@@ -103,8 +109,11 @@ abstract class Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             relationMap.forEach {
-                launch {
-                    map[it.key] = Transforms.cosineSim(vecC, relationMap[it.key]!!)
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC, relationMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
                 }
             }
         }
@@ -124,8 +133,11 @@ abstract class Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityMap.forEach {
-                launch {
-                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
                 }
             }
         }
@@ -145,8 +157,11 @@ abstract class Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityMap.forEach {
-                launch {
-                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
                 }
             }
         }
@@ -157,52 +172,28 @@ abstract class Embedding {
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> {
-        val r: MutableMap<String, Double> = mutableMapOf()
-        val tails = predictTail0(head, relation)
-        tails.forEach {
-            if (it.value <= minScore) {
-                return r
-            } else {
-                r[it.key] = it.value
+    fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> =
+            predictTail0(head, relation).filter {
+                it.value > minScore
             }
-        }
-        return r
-    }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> {
-        val r: MutableMap<String, Double> = mutableMapOf()
-        val heads = predictRelation0(head, tail)
-        heads.forEach {
-            if (it.value <= minScore) {
-                return r
-            } else {
-                r[it.key] = it.value
+    private fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> =
+            predictRelation0(head, tail).filter {
+                it.value > minScore
             }
-        }
-        return r
-    }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> {
-        val r: MutableMap<String, Double> = mutableMapOf()
-        val heads = predictHead0(relation, tail)
-        heads.forEach {
-            if (it.value <= minScore) {
-                return r
-            } else {
-                r[it.key] = it.value
+    private fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> =
+            predictHead0(relation, tail).filter {
+                it.value > minScore
             }
-        }
-        return r
-    }
 
     protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
 
@@ -275,6 +266,4 @@ abstract class Embedding {
         }
         oos.close()
     }
-
-
 }

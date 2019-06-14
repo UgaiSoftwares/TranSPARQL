@@ -4,35 +4,33 @@ import mu.KotlinLogging
 import org.apache.jena.rdf.model.ModelFactory
 import org.apache.jena.rdf.model.Model
 
-class LoadRDF(fileName: String) {
+class LoadRDF(fileName: String, lang: String = "TURTLE") : RDFModel {
     private val logger = KotlinLogging.logger {}
-    private val entitySet: MutableSet<String> = mutableSetOf()
-    private val relationSet: MutableSet<String> = mutableSetOf()
-    private val tripleSet: MutableSet<Triple<String, String, String>> = mutableSetOf()
-    val model: Model = ModelFactory.createDefaultModel()
-
-    init {
-        model.read(fileName, "TURTLE")
-        model.listStatements().forEach {
-            entitySet.add(it.subject.toString())
-            relationSet.add(it.predicate.toString())
-            entitySet.add(it.getObject().toString())
-            tripleSet.add(Triple(it.subject.toString(), it.getObject().toString(), it.predicate.toString()))
-        }
-    }
-
-    /**
-     * エンティティのリストを得る.
-     */
-    fun getEntities(): List<String> = entitySet.toList()
-
     /**
      * リレーションのリストを得る.
      */
-    fun getRelations(): List<String> = relationSet.toList()
-
+    override val relations: List<String>
+    /**
+     * エンティティのリストを得る.
+     */
+    override val entities: List<String>
     /**
      * 3つ組のリストを得る.
      */
-    fun getTriples(): List<Triple<String, String, String>> = tripleSet.toList()
+    override val triples: MutableList<Triple<String, String, String>> = mutableListOf()
+    override val model: Model = ModelFactory.createDefaultModel()
+
+    init {
+        val relationList: MutableList<String> = mutableListOf()
+        val entityList: MutableList<String> = mutableListOf()
+        model.read(fileName, lang)
+        model.listStatements().forEach {
+            entityList.add(it.subject.toString())
+            relationList.add(it.predicate.toString())
+            entityList.add(it.getObject().toString())
+            triples.add(Triple(it.subject.toString(), it.getObject().toString(), it.predicate.toString()))
+        }
+        relations = relationList.distinct()
+        entities = entityList.distinct()
+    }
 }

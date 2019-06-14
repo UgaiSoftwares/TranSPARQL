@@ -3,6 +3,7 @@ package com.fujitsu.labs.transe.example
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.LoadTSV
 import mu.KotlinLogging
+
 private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) {

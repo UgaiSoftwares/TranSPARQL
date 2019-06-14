@@ -30,9 +30,12 @@ class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<E
         runBlocking {
             expList.forEach { exp ->
                 launch(Dispatchers.Default) {
-                    logger.info("Start(${exp.valName})")
-                    predictMap[exp.valName] = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-                    logger.info("End(${exp.valName})")
+                    logger.warn("Start(${exp.valName})")
+                    val predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
+                    synchronized(predictMap) {
+                        predictMap[exp.valName] = predict
+                    }
+                    logger.warn("End(${exp.valName})")
                 }
             }
         }
@@ -64,10 +67,6 @@ class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<E
     }
 
     private fun fixURI(str: String): String {
-//        if (!str.startsWith("http")) {
-//            return "http://ex.com/" + str
-//        } else {
         return str
-//        }
     }
 }

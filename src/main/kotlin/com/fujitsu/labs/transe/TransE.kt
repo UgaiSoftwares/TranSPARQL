@@ -14,7 +14,7 @@ import mu.KotlinLogging
  * TransEを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
-class TransE : Embedding() {
+class TransE : Embedding {
 
     private val logger = KotlinLogging.logger {}
 
@@ -26,20 +26,21 @@ class TransE : Embedding() {
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
 
-    init {
+    constructor(fileName: String) : super(fileName)
+    constructor() : super() {
         logger.debug(property.toString())
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
         runBlocking {
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
                     entity2id[entities[i]] = i
                     id2entity[i] = entities[i]
                 }
                 entityNum = entities.size
             }
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until relations.size) {
                     relation2id[relations[i]] = i
                     id2relation[i] = relations[i]
@@ -99,21 +100,21 @@ class TransE : Embedding() {
         relationVec = Array(relationNum) { DoubleArray(n) }
         entityVec = Array(entityNum) { DoubleArray(n) }
         runBlocking {
-            for (i in 0 until relationNum) {
-                launch(Dispatchers.Default) {
+            launch(Dispatchers.Default) {
+                for (i in 0 until relationNum) {
                     for (ii in 0 until n) {
                         relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
                     }
+                    norm(relationVec[i])
                 }
-                norm(relationVec[i])
             }
-            for (i in 0 until entityNum) {
-                launch(Dispatchers.Default) {
+            launch(Dispatchers.Default) {
+                for (i in 0 until entityNum) {
                     for (ii in 0 until n) {
                         entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
                     }
+                    norm(entityVec[i])
                 }
-                norm(entityVec[i])
             }
         }
         bfgs()

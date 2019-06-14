@@ -20,6 +20,7 @@ dependencies {
   compile("org.slf4j:slf4j-api:1.7.26")
   compile("org.slf4j:slf4j-log4j12:1.7.26")
   testCompile("junit:junit:4.12")
+  testCompile("org.assertj:assertj-core:3.12.2")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
   ktlintCfg("com.pinterest:ktlint:0.32.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
