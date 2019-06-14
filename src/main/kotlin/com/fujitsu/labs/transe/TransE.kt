@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import kotlin.system.measureTimeMillis
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -97,26 +98,30 @@ class TransE : Embedding {
     }
 
     override fun run() {
-        relationVec = Array(relationNum) { DoubleArray(n) }
-        entityVec = Array(entityNum) { DoubleArray(n) }
-        runBlocking {
-            launch(Dispatchers.Default) {
-                for (i in 0 until relationNum) {
-                    for (ii in 0 until n) {
-                        relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+        logger.info("Start Initializing")
+        var timeElapsed = measureTimeMillis {
+            relationVec = Array(relationNum) { DoubleArray(n) }
+            entityVec = Array(entityNum) { DoubleArray(n) }
+            runBlocking {
+                launch(Dispatchers.Default) {
+                    for (i in 0 until relationNum) {
+                        for (ii in 0 until n) {
+                            relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                        }
+                        norm(relationVec[i])
                     }
-                    norm(relationVec[i])
                 }
-            }
-            launch(Dispatchers.Default) {
-                for (i in 0 until entityNum) {
-                    for (ii in 0 until n) {
-                        entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                launch(Dispatchers.Default) {
+                    for (i in 0 until entityNum) {
+                        for (ii in 0 until n) {
+                            entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                        }
+                        norm(entityVec[i])
                     }
-                    norm(entityVec[i])
                 }
             }
         }
+        logger.info("End Initializing (${timeElapsed}ms)")
         bfgs()
     }
 
@@ -124,7 +129,7 @@ class TransE : Embedding {
         logger.info("Start BFGS")
         res = 0.0
         val batchsize = fbH.size / nbatches
-        logger.debug("batchsize: $batchsize")
+        logger.info("batchsize: $batchsize")
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
@@ -146,10 +151,20 @@ class TransE : Embedding {
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    norm(relationTmp[fbR[i]])
-                    norm(entityTmp[fbH[i]])
-                    norm(entityTmp[fbL[i]])
-                    norm(entityTmp[j])
+                    runBlocking {
+                        launch(Dispatchers.Default) {
+                            norm(relationTmp[fbR[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbH[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbL[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[j])
+                        }
+                    }
                 }
                 relationVec = relationTmp
                 entityVec = entityTmp
@@ -201,5 +216,4 @@ class TransE : Embedding {
             gradient(e1A, e2A, relA, e1B, e2B, relB)
         }
     }
-
 }

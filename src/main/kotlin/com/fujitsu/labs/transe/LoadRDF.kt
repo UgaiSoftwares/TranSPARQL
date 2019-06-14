@@ -4,7 +4,7 @@ import mu.KotlinLogging
 import org.apache.jena.rdf.model.ModelFactory
 import org.apache.jena.rdf.model.Model
 
-class LoadRDF(fileName: String, lang: String = "TURTLE") : RDFModel {
+class LoadRDF(private val fileName: String, private val lang: String = "TURTLE") : RDFModel {
     private val logger = KotlinLogging.logger {}
     /**
      * リレーションのリストを得る.

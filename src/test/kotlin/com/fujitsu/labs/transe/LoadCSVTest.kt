@@ -41,6 +41,5 @@ class LoadCSVTest {
         csv.model.write(System.out, "TURTLE")
         csv.model.write(sw, "TURTLE")
         assertTrue(sw.toString().startsWith("<http://aaa.com/B"))
-
     }
 }

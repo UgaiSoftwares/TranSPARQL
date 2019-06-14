@@ -38,13 +38,13 @@ class TransR : Embedding {
         entityNum = entities.size
         relationNum = relations.size
         runBlocking {
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
                     entity2id[entities[i]] = i
                     id2entity[i] = entities[i]
                 }
             }
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until relations.size) {
                     relation2id[relations[i]] = i
                     id2relation[i] = relations[i]
@@ -76,7 +76,7 @@ class TransR : Embedding {
             add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
         runBlocking {
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
@@ -85,13 +85,12 @@ class TransR : Embedding {
                         sum1 += 1.0
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
-
                     }
                     leftMean[i] = sum2 / sum1
                     leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
                 }
             }
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
@@ -100,19 +99,18 @@ class TransR : Embedding {
                         sum1 += 1.0
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
-
                     }
                     rightMean[i] = sum2 / sum1
                     rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
                 }
             }
         }
-        logger.info("relationNum=${relationNum}")
-        logger.info("entityNum=${entityNum}")
+        logger.info("relationNum=$relationNum")
+        logger.info("entityNum=$entityNum")
         return this
     }
 
-    private fun calcSum(e1: Int, e2: Int, rel: Int, same: Int): Double {
+    private fun calcSum(e1: Int, e2: Int, rel: Int): Double {
         val e1Vec = DoubleArray(n)
         val e2Vec = DoubleArray(n)
         for (ii in 0 until m) {
@@ -124,10 +122,10 @@ class TransR : Embedding {
         var sum = 0.0
         if (l1Flag)
             for (ii in 0 until m)
-                sum += Math.abs(e2Vec[ii] - e1Vec[ii] - same * relationVec[rel][ii])
+                sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
         else
             for (ii in 0 until m)
-                sum += sqr(e2Vec[ii] - e1Vec[ii] - same * relationVec[rel][ii])
+                sum += sqr(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
         return sum
     }
 
@@ -168,7 +166,7 @@ class TransR : Embedding {
     private fun bfgs() {
         res = 0.0
         val batchSize = fbH.size / nbatches
-        logger.info("batchsize : ${batchSize}")
+        logger.info("batchsize : $batchSize")
         relationTmp = relationVec.clone()
         entityTmp = entityVec.clone()
         aTmp = a.clone()
@@ -190,10 +188,20 @@ class TransR : Embedding {
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    norm(relationTmp[fbR[i]])
-                    norm(entityTmp[fbH[i]])
-                    norm(entityTmp[fbL[i]])
-                    norm(entityTmp[j])
+                    runBlocking {
+                        launch(Dispatchers.Default) {
+                            norm(relationTmp[fbR[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbH[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbL[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[j])
+                        }
+                    }
                     norm(entityTmp[fbH[i]], aTmp[fbR[i]])
                     norm(entityTmp[fbL[i]], aTmp[fbR[i]])
                     norm(entityTmp[j], aTmp[fbR[i]])
@@ -206,27 +214,35 @@ class TransR : Embedding {
         }
     }
 
-    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
-        gradientOne(e1_a, e2_a, rel_a, -1, 1)
-        gradientOne(e1_b, e2_b, rel_b, 1, 1)
+    private fun gradient(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
+        gradientOne(e1A, e2A, relA, -1)
+        gradientOne(e1B, e2B, relB, 1)
     }
 
     private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
-        val sum1 = calcSum(e1_a, e2_a, rel_a, 1)
-        val sum2 = calcSum(e1_b, e2_b, rel_b, 1)
+        val sum1 = calcSum(e1_a, e2_a, rel_a)
+        val sum2 = calcSum(e1_b, e2_b, rel_b)
         if (sum1 + margin > sum2) {
             res += margin + sum1 - sum2
             gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
         }
     }
 
-    private fun gradientOne(e1: Int, e2: Int, rel: Int, belta: Int, same: Int) {
+    private fun gradientOne(e1: Int, e2: Int, rel: Int, belta: Int) {
         for (ii in 0 until m) {
             var tmp1 = 0.0
             var tmp2 = 0.0
-            for (jj in 0 until n) {
-                tmp1 += a[rel][jj][ii] * entityVec[e1][jj]
-                tmp2 += a[rel][jj][ii] * entityVec[e2][jj]
+            runBlocking {
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        tmp1 += a[rel][jj][ii] * entityVec[e1][jj]
+                    }
+                }
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        tmp2 += a[rel][jj][ii] * entityVec[e2][jj]
+                    }
+                }
             }
             var x = 2 * (tmp2 - tmp1 - relationVec[rel][ii])
             if (l1Flag)
@@ -244,14 +260,12 @@ class TransR : Embedding {
                     for (jj in 0 until n) {
                         entityTmp[e1][jj] -= belta * rate * x * a[rel][jj][ii]
                     }
-                }
-                launch(Dispatchers.Default) {
                     for (jj in 0 until n) {
                         entityTmp[e2][jj] += belta * rate * x * a[rel][jj][ii]
                     }
                 }
             }
-            relationTmp[rel][ii] -= same * belta * rate * x
+            relationTmp[rel][ii] -= belta * rate * x
         }
     }
 
@@ -281,9 +295,7 @@ class TransR : Embedding {
         }
     }
 
-
     private fun sqr(x: Double): Double {
         return x * x
     }
-
 }

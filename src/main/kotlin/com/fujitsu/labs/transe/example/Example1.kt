@@ -35,7 +35,7 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     val cmds = cmd.args
-    logger.info("RDF Graph Loading...")
+    logger.info("Start RDF Graph Loading...")
     val csv =
             if (cmd.hasOption("r")) {
                 val lang = cmd.getOptionValue("r")
@@ -49,6 +49,7 @@ fun main(args: Array<String>) {
             } else {
                 LoadRDF(cmds[0])
             }
+    logger.info("End RDF Graph Loading...")
     val transE: Embedding =
             if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
                 if (cmd.hasOption("p")) {
@@ -67,9 +68,12 @@ fun main(args: Array<String>) {
         val entities = csv.entities
         val relations = csv.relations
         val triples = csv.triples
-        transE.prepare(entities, relations, triples)
-        logger.info("Start Learning")
-        val timeElapsed = measureTimeMillis {
+        logger.info("Start Preparing")
+        var timeElapsed = measureTimeMillis {
+            transE.prepare(entities, relations, triples)
+        }
+        logger.info("End Preparing (${timeElapsed}ms)")
+        timeElapsed = measureTimeMillis {
             transE.run()
         }
         logger.info("End Learning (${timeElapsed}ms)")

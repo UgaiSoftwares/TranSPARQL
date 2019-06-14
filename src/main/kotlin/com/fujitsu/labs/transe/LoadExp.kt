@@ -13,7 +13,7 @@ import mu.KotlinLogging
  * 問い合わせを記述したCSVのファイル名を入力とする.
  * @param fileName 問い合わせを記述したCSVのファイル名
  */
-class LoadExp(fileName: String) {
+class LoadExp(private val fileName: String) {
     private val logger = KotlinLogging.logger {}
     private var head: String? = null
     private var relation: String? = null
