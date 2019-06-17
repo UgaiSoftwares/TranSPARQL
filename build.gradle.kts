@@ -23,6 +23,7 @@ dependencies {
   compile("org.glassfish.jersey.containers:jersey-container-servlet:2.28")
   compile("org.glassfish.jersey.media:jersey-media-json-jackson:2.28")
   compile("org.glassfish.jersey.inject:jersey-hk2:2.28")
+  compile("org.glassfish.jersey.media:jersey-media-multipart:2.28")
   compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.9.8")
   compile("io.swagger.core.v3:swagger-jaxrs2:2.0.8")
   compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.8")
