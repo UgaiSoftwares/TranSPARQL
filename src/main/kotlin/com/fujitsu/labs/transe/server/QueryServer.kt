@@ -1,5 +1,6 @@
 package com.fujitsu.labs.transe.server
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import javax.inject.Singleton
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.Embedding
@@ -59,10 +60,9 @@ class QueryServer {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    fun postDiseases(queryTriple: List<Any>): String {
+    fun postDiseases(queryTriple: List<List<String>>): String {
         logger.info("Query CSV Loading...")
         val queryObject = LoadQuery(makeTripleList(queryTriple))
-        logger.info(queryObject.getQueryString())
         val exps = queryObject.exps
         logger.info(exps.toString())
         logger.info(queryObject.getQueryString())
@@ -74,16 +74,16 @@ class QueryServer {
         val st = ByteArrayOutputStream()
         ResultSetFormatter.outputAsJSON(st, resultSet)
         st.close()
-        return st.toString("UTF-8")
+        val mapper = ObjectMapper()
+        val json = mapper.writeValueAsString(extendedModel.predictMap)
+        return "{ \"resultset\": ${st.toString("UTF-8")}, \"score\": $json }"
     }
 
-   private fun makeTripleList(query: List<Any>):List<Triple<String, String, String>> {
+    private fun makeTripleList(query: List<List<String>>):List<Triple<String, String, String>> {
         val list: MutableList<Triple<String, String, String>> = mutableListOf()
-	query.forEach {
-            val ary = it as List<String>
-            list.add(Triple(ary[0]!!, ary[1]!!, ary[2]!!))
+        query.forEach {
+            list.add(Triple(it[0]!!, it[1]!!, it[2]!!))
         }
-       logger.info(list.toString())
-       return list
-   }
+        return list
+    }
 }
