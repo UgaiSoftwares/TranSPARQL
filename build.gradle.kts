@@ -19,9 +19,16 @@ dependencies {
   compile("io.github.microutils:kotlin-logging:1.6.24")
   compile("org.slf4j:slf4j-api:1.7.26")
   compile("org.slf4j:slf4j-log4j12:1.7.26")
+  compile("org.glassfish.jersey.containers:jersey-container-servlet:2.28")
+  compile("org.glassfish.jersey.media:jersey-media-json-jackson:2.28")
+  compile("org.glassfish.jersey.inject:jersey-hk2:2.28")
+  compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.9.8")
+  compile("io.swagger.core.v3:swagger-jaxrs2:2.0.8")
+  compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.8")
   testCompile("junit:junit:4.12")
   testCompile("org.assertj:assertj-core:3.12.2")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
+  providedCompile("javax:javaee-api:7.0")
   ktlintCfg("com.pinterest:ktlint:0.32.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
@@ -37,6 +44,8 @@ plugins {
 //  id("org.gretty") version "2.3.1"
 //  checkstyle
 //  war
+  war
+  id("org.gretty") version "2.3.1"
   jacoco
 }
 
@@ -93,9 +102,10 @@ val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
   config = files(projectDir.resolve("detekt-config.yml"))
 }
 
-//gretty {
-//  servletContainer = "jetty9.4"
-//}
+gretty {
+  servletContainer = "jetty9.4"
+  httpPort = 8989
+}
 
 tasks.getByName<Test>("test") {
   testLogging {
