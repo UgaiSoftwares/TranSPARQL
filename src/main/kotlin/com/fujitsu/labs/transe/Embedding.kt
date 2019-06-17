@@ -48,8 +48,8 @@ abstract class Embedding {
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
 
-    private var entityNdMap0: Map<String, INDArray> = mapOf()
-    private var relationNdMap0: Map<String, INDArray> = mapOf()
+    var entityNdMap0: Map<String, INDArray> = mapOf()
+    var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
 
     private fun getEntityNdMap(): Map<String, INDArray> {
