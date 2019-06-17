@@ -1,5 +1,6 @@
 package com.fujitsu.labs.transe.server
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.TransE
@@ -66,7 +67,9 @@ class QueryServer {
         val st = ByteArrayOutputStream()
         ResultSetFormatter.outputAsJSON(st, resultSet)
         st.close()
-        return st.toString("UTF-8")
+        val mapper = ObjectMapper()
+        val json = mapper.writeValueAsString(extendedModel.predictMap)
+        return "{ resultset: ${st.toString("UTF-8")}, score: $json }"
     }
 
     private fun makeTripleList(query: List<List<String>>):List<Triple<String, String, String>> {
