@@ -5,6 +5,7 @@ import java.net.URL
 repositories {
   mavenCentral()
   maven(url="http://repo.spring.io/plugins-release/")
+  maven(url="http://repo.spring.io/libs-milestone/")
 }
 
 val ktlintCfg by configurations.creating

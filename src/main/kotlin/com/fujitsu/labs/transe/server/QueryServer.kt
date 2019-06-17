@@ -22,9 +22,10 @@ class QueryServer {
     val rdf : LoadRDF
     init {
         val property = Properties()
-        property.load(ClassLoader.getSystemResource("server.properties").openStream())
+        property.load(this.javaClass.classLoader.getResource("server.properties").openStream())
         val rdfFile = property.getProperty("rdfFile")
         rdf = LoadRDF(rdfFile, property.getProperty("lang"))
+        logger.info(rdf.entities.toString())
         logger.info("Loading RDF File")
     }
 
@@ -33,7 +34,7 @@ class QueryServer {
     @Path("/query")
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    fun getDiseases(@DefaultValue("") @QueryParam("query") query: String): String {
-        return "afo"
+    fun getDiseases(@DefaultValue("") @QueryParam("query") query: String): List<String> {
+        return rdf.entities
     }
 }
