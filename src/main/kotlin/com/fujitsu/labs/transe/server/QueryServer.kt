@@ -68,4 +68,13 @@ class QueryServer {
         st.close()
         return st.toString("UTF-8")
     }
+
+    private fun makeTripleList(query: List<Any>):List<Triple<String, String, String>> {
+        val list: MutableList<Triple<String, String, String>> = mutableListOf()
+        query.forEach {
+            val y = it as Map<String, String>
+            list.add(Triple(y["first"]!!, y["second"]!!, y["third"]!!))
+        }
+        return list
+    }
 }
