@@ -54,9 +54,9 @@ class QueryServer {
     @Path("/query0")
     @POST
     @Produces(MediaType.APPLICATION_JSON)
-    fun postDiseases(@QueryParam("query") queryTriple: List<Triple<String, String, String>>): String {
+    fun postDiseases(@QueryParam("query") queryTriple: List<List<String>>): String {
         logger.info("Query CSV Loading...")
-        val queryObject = LoadQuery(queryTriple)
+        val queryObject = LoadQuery(makeTripleList(queryTriple))
         val exps = queryObject.exps
         val extendedModel = ExtendedModel(transE, rdf.model, exps)
         val query = QueryFactory.create(queryObject.getQueryString())
@@ -69,11 +69,10 @@ class QueryServer {
         return st.toString("UTF-8")
     }
 
-    private fun makeTripleList(query: List<Any>):List<Triple<String, String, String>> {
+    private fun makeTripleList(query: List<List<String>>):List<Triple<String, String, String>> {
         val list: MutableList<Triple<String, String, String>> = mutableListOf()
         query.forEach {
-            val y = it as Map<String, String>
-            list.add(Triple(y["first"]!!, y["second"]!!, y["third"]!!))
+            list.add(Triple(it[0]!!, it[1]!!, it[2]!!))
         }
         return list
     }
