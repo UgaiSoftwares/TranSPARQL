@@ -1,10 +1,19 @@
 package com.fujitsu.labs.transe.server
 
 import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.Embedding
+import com.fujitsu.labs.transe.TransE
+import com.fujitsu.labs.transe.LoadQuery
+import com.fujitsu.labs.transe.ExtendedModel
 import io.swagger.v3.oas.annotations.Operation
 import mu.KotlinLogging
+import org.apache.jena.query.QueryExecutionFactory
+import org.apache.jena.query.QueryFactory
+import org.apache.jena.query.ResultSetFormatter
+import java.io.ByteArrayOutputStream
 import java.util.Properties
 import javax.ws.rs.GET
+import javax.ws.rs.POST
 import javax.ws.rs.Path
 import javax.ws.rs.QueryParam
 import javax.ws.rs.DefaultValue
@@ -20,11 +29,14 @@ import javax.ws.rs.core.MediaType
 class QueryServer {
     private val logger = KotlinLogging.logger {}
     val rdf : LoadRDF
+    val transE : Embedding
     init {
         val property = Properties()
-        property.load(ClassLoader.getSystemResource("server.properties").openStream())
+        property.load(this.javaClass.classLoader.getResource("server.properties").openStream())
         val rdfFile = property.getProperty("rdfFile")
         rdf = LoadRDF(rdfFile, property.getProperty("lang"))
+        transE = TransE(this.javaClass.classLoader.getResource("params.properties").path)
+        transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
         logger.info("Loading RDF File")
     }
 
@@ -33,7 +45,27 @@ class QueryServer {
     @Path("/query")
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    fun getDiseases(@DefaultValue("") @QueryParam("query") query: String): String {
-        return "afo"
+    fun getDiseases(@DefaultValue("") @QueryParam("query") query: String): List<String> {
+        return rdf.entities
+    }
+
+    @Operation(summary = "Query API",
+            description = "SPARQL Like Query API")
+    @Path("/query0")
+    @POST
+    @Produces(MediaType.APPLICATION_JSON)
+    fun postDiseases(@QueryParam("query") queryTriple: List<Triple<String, String, String>>): String {
+        logger.info("Query CSV Loading...")
+        val queryObject = LoadQuery(queryTriple)
+        val exps = queryObject.exps
+        val extendedModel = ExtendedModel(transE, rdf.model, exps)
+        val query = QueryFactory.create(queryObject.getQueryString())
+        logger.info("Start Query Execution...")
+        val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
+        logger.info("End Query Execution...")
+        val st = ByteArrayOutputStream()
+        ResultSetFormatter.outputAsJSON(st, resultSet)
+        st.close()
+        return st.toString("UTF-8")
     }
 }
