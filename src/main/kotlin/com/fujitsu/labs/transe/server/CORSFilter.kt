@@ -16,9 +16,9 @@ class CORSFilter : ContainerResponseFilter {
             request: ContainerRequestContext,
             response: ContainerResponseContext
     ) {
-        response.getHeaders().add("Access-Control-Allow-Origin", "*")
-        response.getHeaders().add("Access-Control-Allow-Headers", "origin, content-type, accept, authorization")
-                response.getHeaders().add("Access-Control-Allow-Credentials", "true")
-                response.getHeaders().add("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, HEAD")
+        response.headers.add("Access-Control-Allow-Origin", "*")
+        response.headers.add("Access-Control-Allow-Headers", "origin, content-type, accept, authorization")
+        response.headers.add("Access-Control-Allow-Credentials", "true")
+        response.headers.add("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, HEAD")
     }
 }

@@ -1,6 +1,7 @@
 package com.fujitsu.labs.transe.server
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import javax.inject.Singleton
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.TransE
@@ -19,6 +20,7 @@ import javax.ws.rs.Path
 import javax.ws.rs.QueryParam
 import javax.ws.rs.DefaultValue
 import javax.ws.rs.Produces
+import javax.ws.rs.Consumes
 import javax.ws.rs.core.MediaType
 
 /**
@@ -27,10 +29,12 @@ import javax.ws.rs.core.MediaType
  */
 @Path("/")
 @Produces("application/json")
+@Singleton
 class QueryServer {
     private val logger = KotlinLogging.logger {}
-    val rdf : LoadRDF
-    val transE : Embedding
+    val rdf: LoadRDF
+    val transE: Embedding
+
     init {
         val property = Properties()
         property.load(this.javaClass.classLoader.getResource("server.properties").openStream())
@@ -54,11 +58,14 @@ class QueryServer {
             description = "SPARQL Like Query API")
     @Path("/query0")
     @POST
+    @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    fun postDiseases(@QueryParam("query") queryTriple: List<List<String>>): String {
+    fun postDiseases(queryTriple: List<List<String>>): String {
         logger.info("Query CSV Loading...")
         val queryObject = LoadQuery(makeTripleList(queryTriple))
         val exps = queryObject.exps
+        logger.debug(exps.toString())
+        logger.debug(queryObject.getQueryString())
         val extendedModel = ExtendedModel(transE, rdf.model, exps)
         val query = QueryFactory.create(queryObject.getQueryString())
         logger.info("Start Query Execution...")
@@ -69,13 +76,13 @@ class QueryServer {
         st.close()
         val mapper = ObjectMapper()
         val json = mapper.writeValueAsString(extendedModel.predictMap)
-        return "{ resultset: ${st.toString("UTF-8")}, score: $json }"
+        return "{ \"resultset\": ${st.toString("UTF-8")}, \"score\": $json }"
     }
 
-    private fun makeTripleList(query: List<List<String>>):List<Triple<String, String, String>> {
+    private fun makeTripleList(query: List<List<String>>): List<Triple<String, String, String>> {
         val list: MutableList<Triple<String, String, String>> = mutableListOf()
         query.forEach {
-            list.add(Triple(it[0]!!, it[1]!!, it[2]!!))
+            list.add(Triple(it[0], it[1], it[2]))
         }
         return list
     }
