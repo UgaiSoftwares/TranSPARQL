@@ -43,6 +43,7 @@ class LoadQuery {
                 exps.add(Exp(record.first, relation, record.third, relation, "relation", variable.second.toDouble()))
                 queryString = queryString + "$head ?$relation $tail .\n"
             } else if (isVar(record.third)) {
+            logger.debug("Third")
                 val variable = parseVar(record.third)
                 tail = variable.first
                 head = fixURI(record.first)
@@ -55,7 +56,10 @@ class LoadQuery {
                 tail = fixURI0(record.third)
                 queryString = queryString + "$head $relation $tail .\n"
             }
+            logger.debug(queryString)
         }
+        queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
+        logger.debug(queryString)
     }
 
     constructor(fileName: String) {
