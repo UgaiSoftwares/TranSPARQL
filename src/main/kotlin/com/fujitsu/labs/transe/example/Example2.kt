@@ -26,7 +26,7 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     val cmds = cmd.args
-    logger.info("Start RDF Graph Loading...")
+    logger.info("Start RDF Graph Loading... ${cmds[2]}")
     val csv =
             if (cmd.hasOption("r")) {
                 LoadRDF(cmds[2], cmd.getOptionValue("r"))
