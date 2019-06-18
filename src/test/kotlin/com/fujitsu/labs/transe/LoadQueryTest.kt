@@ -40,4 +40,17 @@ class LoadQueryTest {
         assertThat(query.exps[1].varLocation).isEqualTo("head")
         assertThat(query.exps[2].varLocation).isEqualTo("relation")
     }
+
+    @org.junit.Test
+    fun test4() {
+        val queryList : MutableList<Triple<String, String, String>> = mutableListOf()
+        queryList.add(Triple("http://ex.com/C","http://ex.com/r2","??TAIL(-1.1)"))
+        queryList.add(Triple("?TAIL","http://ex.com/r3","?D"))
+        val query = LoadQuery(queryList)
+        println(query.getQueryString())
+        assertTrue(query.getQueryString().startsWith("PREFIX ex: <http:"))
+        println(query.exps)
+        assertThat(query.exps.size).isEqualTo(1)
+        assertThat(query.exps[0]).isEqualTo(Exp("http://ex.com/C", "http://ex.com/r2", "TAIL", "TAIL", "tail", -1.1))
+    }
 }

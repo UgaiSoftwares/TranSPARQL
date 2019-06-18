@@ -3,13 +3,15 @@ package com.fujitsu.labs.transe
 import com.opencsv.CSVReader
 import java.io.BufferedReader
 import java.io.FileReader
-import java.io.IOException
 import mu.KotlinLogging
 
 /**
  * CSVからQueryを読み込んで SPARQLの構文を生成する..
  */
 class LoadQuery {
+    /**
+     * ロガー
+     */
     private val logger = KotlinLogging.logger {}
 
     /**
@@ -24,38 +26,8 @@ class LoadQuery {
 
     constructor(triples: List<Triple<String, String, String>>) {
         triples.forEach { record ->
-            val head: String
-            val relation: String
-            val tail: String
             logger.debug(record.first + " | " + record.second + " | " + record.third)
-            if (isVar(record.first)) {
-                val variable = parseVar(record.first)
-                head = variable.first
-                relation = fixURI(record.second)
-                tail = fixURI(record.third)
-                exps.add(Exp(head, record.second, record.third, head, "head", variable.second.toDouble()))
-                queryString = queryString + "?$head $relation $tail .\n"
-            } else if (isVar(record.second)) {
-                val variable = parseVar(record.second)
-                relation = variable.first
-                head = fixURI(record.first)
-                tail = fixURI(record.third)
-                exps.add(Exp(record.first, relation, record.third, relation, "relation", variable.second.toDouble()))
-                queryString = queryString + "$head ?$relation $tail .\n"
-            } else if (isVar(record.third)) {
-                logger.debug("Third")
-                val variable = parseVar(record.third)
-                tail = variable.first
-                head = fixURI(record.first)
-                relation = fixURI(record.second)
-                exps.add(Exp(record.first, record.second, tail, tail, "tail", variable.second.toDouble()))
-                queryString = queryString + "$head $relation ?$tail .\n"
-            } else {
-                head = fixURI0(record.first)
-                relation = fixURI0(record.second)
-                tail = fixURI0(record.third)
-                queryString = queryString + "$head $relation $tail .\n"
-            }
+            addTriple(record.first, record.second, record.third)
             logger.debug(queryString)
         }
         queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
@@ -66,75 +38,70 @@ class LoadQuery {
         var fileReader: BufferedReader? = null
         var csvReader: CSVReader? = null
 
-        try {
-            logger.info("--- Read line by line ---")
+        logger.info("--- Read line by line ---")
 
-            fileReader = BufferedReader(FileReader(fileName))
-            csvReader = CSVReader(fileReader)
+        fileReader = BufferedReader(FileReader(fileName))
+        csvReader = CSVReader(fileReader)
 
-            var record: Array<String>? = csvReader.readNext()
-            while (record != null) {
-                val head: String
-                val relation: String
-                val tail: String
-                logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-                if (isVar(record[0])) {
-                    val variable = parseVar(record[0])
-                    head = variable.first
-                    relation = fixURI(record[1])
-                    tail = fixURI(record[2])
-                    exps.add(Exp(head, record[1], record[2], head, "head", variable.second.toDouble()))
-                    queryString = queryString + "?$head $relation $tail .\n"
-                } else if (isVar(record[1])) {
-                    val variable = parseVar(record[1])
-                    relation = variable.first
-                    head = fixURI(record[0])
-                    tail = fixURI(record[2])
-                    exps.add(Exp(record[0], relation, record[2], relation, "relation", variable.second.toDouble()))
-                    queryString = queryString + "$head ?$relation $tail .\n"
-                } else if (isVar(record[2])) {
-                    val variable = parseVar(record[2])
-                    tail = variable.first
-                    head = fixURI(record[0])
-                    relation = fixURI(record[1])
-                    exps.add(Exp(record[0], record[1], tail, tail, "tail", variable.second.toDouble()))
-                    queryString = queryString + "$head $relation ?$tail .\n"
-                } else {
-                    head = fixURI0(record[0])
-                    relation = fixURI0(record[1])
-                    tail = fixURI0(record[2])
-                    queryString = queryString + "$head $relation $tail .\n"
-                }
-                record = csvReader.readNext()
-            }
-            queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
-            logger.debug(queryString)
-            csvReader.close()
-        } catch (e: IOException) {
-            logger.error("Reading CSV Error!")
-            e.printStackTrace()
-        } finally {
-            try {
-                fileReader!!.close()
-                csvReader!!.close()
-            } catch (e: IOException) {
-                logger.error("Closing fileReader/csvParser Error!")
-            }
+        var record: Array<String>? = csvReader.readNext()
+        while (record != null) {
+            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
+            addTriple(record[0], record[1], record[2])
+            record = csvReader.readNext()
         }
+        queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
+        logger.debug(queryString)
+        fileReader.close()
+        csvReader.close()
+    }
+
+    private fun addTriple(first: String, second: String, third: String) {
+        val head: String
+        val relation: String
+        val tail: String
+        if (isVar(first)) {
+            val variable = parseVar(first)
+            head = variable.first
+            relation = fixURI(second)
+            tail = fixURI(third)
+            exps.add(Exp(head, second, third, head, "head", variable.second))
+            queryString = queryString + "?$head $relation $tail .\n"
+        } else if (isVar(second)) {
+            val variable = parseVar(second)
+            relation = variable.first
+            head = fixURI(first)
+            tail = fixURI(third)
+            exps.add(Exp(first, relation, third, relation, "relation", variable.second))
+            queryString = queryString + "$head ?$relation $tail .\n"
+        } else if (isVar(third)) {
+            logger.debug("Third")
+            val variable = parseVar(third)
+            tail = variable.first
+            head = fixURI(first)
+            relation = fixURI(second)
+            exps.add(Exp(first, second, tail, tail, "tail", variable.second))
+            queryString = queryString + "$head $relation ?$tail .\n"
+        } else {
+            head = fixURI0(first)
+            relation = fixURI0(second)
+            tail = fixURI0(third)
+            queryString = queryString + "$head $relation $tail .\n"
+        }
+        logger.debug(queryString)
     }
 
     private fun isVar(str: String): Boolean = str.startsWith("??")
 
     private fun isVar0(str: String): Boolean = str.startsWith("?")
 
-    private fun parseVar(str: String): Pair<String, String> {
+    private fun parseVar(str: String): Pair<String, Double> {
         val regex0 = """\s*\?\?(\S*)\s*\(([0-9.-]+)\)\s*""".toRegex()
         var result = regex0.matchEntire(str)
         if (result != null) {
-            return Pair(result.groupValues[1], result.groupValues[2])
+            return Pair(result.groupValues[1], result.groupValues[2].toDouble())
         } else {
             result = """\s*\?\?(\S*)\s*""".toRegex().matchEntire(str)
-            return Pair(result!!.groupValues[1], "0.0")
+            return Pair(result!!.groupValues[1], 0.0)
         }
     }
 
