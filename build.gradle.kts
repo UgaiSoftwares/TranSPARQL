@@ -117,7 +117,7 @@ tasks.getByName<Test>("test") {
 }
 
 jacoco {
-  toolVersion = "0.8.2"
+  toolVersion = "0.8.4"
 }
 
 tasks.jacocoTestReport {
