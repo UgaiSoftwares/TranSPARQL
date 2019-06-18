@@ -5,8 +5,6 @@ import com.opencsv.CSVReaderBuilder
 import java.io.BufferedReader
 import java.io.FileReader
 import mu.KotlinLogging
-import org.apache.jena.rdf.model.ModelFactory
-import org.apache.jena.rdf.model.Model
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 
@@ -19,8 +17,8 @@ import org.nd4j.linalg.factory.Nd4j
  */
 class ReadVector(private val entityVector: String, private val relationVector: String, private val separator: Char = ',') {
     private val logger = KotlinLogging.logger {}
-    val entityMap : MutableMap<String, INDArray> = mutableMapOf()
-    val relationMap : MutableMap<String, INDArray> = mutableMapOf()
+    val entityMap: MutableMap<String, INDArray> = mutableMapOf()
+    val relationMap: MutableMap<String, INDArray> = mutableMapOf()
 
     init {
 
@@ -38,9 +36,9 @@ class ReadVector(private val entityVector: String, private val relationVector: S
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
             logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            val vec0 = DoubleArray(record.size-1)
-            for(i in 1 until record.size) {
-                vec0[i-1] = record[i].toDouble()
+            val vec0 = DoubleArray(record.size - 1)
+            for (i in 1 until record.size) {
+                vec0[i - 1] = record[i].toDouble()
             }
             entityMap[record[0]] = Nd4j.create(vec0)
             record = csvReader.readNext()
@@ -56,9 +54,9 @@ class ReadVector(private val entityVector: String, private val relationVector: S
         record = csvReader.readNext()
         while (record != null) {
             logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            val vec0 = DoubleArray(record.size-1)
-            for(i in 1 until record.size) {
-                vec0[i-1] = record[i].toDouble()
+            val vec0 = DoubleArray(record.size - 1)
+            for (i in 1 until record.size) {
+                vec0[i - 1] = record[i].toDouble()
             }
             relationMap[record[0]] = Nd4j.create(vec0)
             record = csvReader.readNext()
