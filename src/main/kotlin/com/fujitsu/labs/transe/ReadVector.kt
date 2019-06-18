@@ -40,7 +40,7 @@ class ReadVector(private val entityVector: String, private val relationVector: S
             logger.debug(record[0] + " | " + record[1] + " | " + record[2])
             val vec0 = DoubleArray(record.size-1)
             for(i in 1 until record.size) {
-                vec0[i-1] = record[i]!!.toDouble()
+                vec0[i-1] = record[i].toDouble()
             }
             entityMap[record[0]] = Nd4j.create(vec0)
         }
