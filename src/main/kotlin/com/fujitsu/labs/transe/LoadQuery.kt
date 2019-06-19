@@ -35,13 +35,9 @@ class LoadQuery {
     }
 
     constructor(fileName: String) {
-        var fileReader: BufferedReader? = null
-        var csvReader: CSVReader? = null
-
         logger.info("--- Read line by line ---")
-
-        fileReader = BufferedReader(FileReader(fileName))
-        csvReader = CSVReader(fileReader)
+        var fileReader = BufferedReader(FileReader(fileName))
+        var csvReader = CSVReader(fileReader)
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {

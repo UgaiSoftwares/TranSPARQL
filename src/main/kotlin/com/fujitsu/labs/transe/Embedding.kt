@@ -1,11 +1,7 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
-import org.nd4j.linalg.ops.transforms.Transforms
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -52,14 +48,14 @@ abstract class Embedding {
     var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
 
-    private fun getEntityNdMap(): Map<String, INDArray> {
+    protected fun getEntityNdMap(): Map<String, INDArray> {
         if (entityNdMap0.isEmpty()) {
             entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
         }
         return entityNdMap0
     }
 
-    private fun getRelationNdMap(): Map<String, INDArray> {
+    protected fun getRelationNdMap(): Map<String, INDArray> {
         if (relationNdMap0.isEmpty()) {
             relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
         }
@@ -84,6 +80,21 @@ abstract class Embedding {
     abstract fun run()
     abstract fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): Embedding
 
+    /**
+     * ヘッドとテールからリレーションを予測するメソッド.
+     */
+    abstract fun predictRelation0(head: String, tail: String): Map<String, Double>
+
+    /**
+     * リレーションとテールからヘッドを予測するメソッド.
+     */
+    abstract fun predictHead0(relation: String, tail: String): Map<String, Double>
+
+    /**
+     * ヘッドとリレーションからテールを予測するメソッド.
+     */
+    abstract fun predictTail0(head: String, relation: String): Map<String, Double>
+
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
@@ -94,78 +105,6 @@ abstract class Embedding {
         } else {
             return mapOf()
         }
-    }
-
-    /**
-     * ヘッドとテールからリレーションを予測するメソッド.
-     */
-    private fun predictRelation0(head: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecA = entityMap[head]
-        val vecR1 = entityMap[tail]!!
-        //    val r = vecA + vecR1
-        val vecC = vecR1.sub(vecA)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            relationMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, relationMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
-        }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
-    }
-
-    /**
-     * リレーションとテールからヘッドを予測するメソッド.
-     */
-    private fun predictHead0(relation: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecA = relationMap[relation]
-        val vecR1 = entityMap[tail]
-        //    val r = vecA + vecR1
-        val vecC = vecR1!!.sub(vecA)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            entityMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
-        }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
-    }
-
-    /**
-     * ヘッドとリレーションからテールを予測するメソッド.
-     */
-    fun predictTail0(head: String, relation: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecA = entityMap[head]
-        val vecR1 = relationMap[relation]
-        //    val r = vecA + vecR1
-        val vecC = vecA!!.add(vecR1)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            entityMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
-        }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**

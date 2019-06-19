@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import org.nd4j.linalg.ops.transforms.Transforms
 import kotlin.system.measureTimeMillis
 
 /**
@@ -30,6 +31,78 @@ class TransE : Embedding {
     constructor(fileName: String) : super(fileName)
     constructor() : super() {
         logger.debug(property.toString())
+    }
+
+    /**
+     * ヘッドとテールからリレーションを予測するメソッド.
+     */
+    override fun predictRelation0(head: String, tail: String): Map<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecA = entityMap[head]
+        val vecR1 = entityMap[tail]!!
+        //    val r = vecA + vecR1
+        val vecC = vecR1.sub(vecA)
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            relationMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC, relationMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
+                }
+            }
+        }
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+    }
+
+    /**
+     * リレーションとテールからヘッドを予測するメソッド.
+     */
+    override fun predictHead0(relation: String, tail: String): Map<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecA = relationMap[relation]
+        val vecR1 = entityMap[tail]
+        //    val r = vecA + vecR1
+        val vecC = vecR1!!.sub(vecA)
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
+                }
+            }
+        }
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+    }
+
+    /**
+     * ヘッドとリレーションからテールを予測するメソッド.
+     */
+    override fun predictTail0(head: String, relation: String): Map<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecA = entityMap[head]
+        val vecR1 = relationMap[relation]
+        //    val r = vecA + vecR1
+        val vecC = vecA!!.add(vecR1)
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
+                }
+            }
+        }
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {

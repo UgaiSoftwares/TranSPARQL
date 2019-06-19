@@ -4,6 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import org.nd4j.linalg.api.ndarray.INDArray
+import org.nd4j.linalg.factory.Nd4j
+import org.nd4j.linalg.ops.transforms.Transforms
 
 /**
  * TransRを用いた学習、予測を行うクラス.
@@ -32,6 +35,92 @@ class TransR : Embedding {
     constructor() : super() {
         m = n
         logger.debug(property.toString())
+    }
+
+    private var relationMatrixMap: Map<String, INDArray> = mapOf()
+    fun getRelationMatrixMap(): Map<String, INDArray> {
+        if (relationMatrixMap.isEmpty()) {
+            relationMatrixMap = id2relation.asIterable().associate { it.value to Nd4j.create(a[it.key]) }.toMap()
+        }
+        return relationMatrixMap
+    }
+
+    /**
+     * ヘッドとリレーションからテールを予測するメソッド.
+     */
+    override fun predictTail0(head: String, relation: String): Map<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val erMatrix = getRelationMatrixMap()
+
+        val vecA = entityMap[head]!!
+        val vecR1 = relationMap[relation]!!
+        val rMatrix = erMatrix[relation]!!
+        //    val r = a*vecA + vecR1
+        var vecC = vecA.mmul(rMatrix).add(vecR1)
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
+                }
+            }
+        }
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+    }
+
+    /**
+     * ヘッドとテールからリレーションを予測するメソッド.
+     */
+    override fun predictRelation0(head: String, tail: String): Map<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val erMatrix = getRelationMatrixMap()
+        val vecA = entityMap[head]!!
+        val vecR1 = entityMap[tail]!!
+        //    val r = vecA + vecR1
+        val vecC = vecR1.sub(vecA)
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            relationMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC.mmul(erMatrix[it.key]), relationMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
+                }
+            }
+        }
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+    }
+
+    /**
+     * リレーションとテールからヘッドを予測するメソッド.
+     */
+    override fun predictHead0(relation: String, tail: String): Map<String, Double> {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val erMatrix = getRelationMatrixMap()
+        val vecA = relationMap[relation]!!
+        val vecR1 = entityMap[tail]!!
+        val rMatrix = erMatrix[relation]!!
+        //    val r = vecA + vecR1
+        val vecC = vecR1.mmul(rMatrix).sub(vecA)
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
+                }
+            }
+        }
+        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
@@ -111,8 +200,8 @@ class TransR : Embedding {
     }
 
     private fun calcSum(e1: Int, e2: Int, rel: Int): Double {
-        val e1Vec = DoubleArray(n)
-        val e2Vec = DoubleArray(n)
+        val e1Vec = DoubleArray(m)
+        val e2Vec = DoubleArray(m)
         for (ii in 0 until m) {
             for (jj in 0 until n) {
                 e1Vec[ii] += a[rel][jj][ii] * entityVec[e1][jj]
@@ -130,7 +219,7 @@ class TransR : Embedding {
     }
 
     override fun run() {
-        relationVec = Array(relationNum) { DoubleArray(n) }
+        relationVec = Array(relationNum) { DoubleArray(m) }
         entityVec = Array(entityNum) { DoubleArray(n) }
         a = Array(relationNum) { Array(n) { DoubleArray(m) } }
         runBlocking {
