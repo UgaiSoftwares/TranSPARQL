@@ -36,16 +36,14 @@ dependencies {
 }
 
 plugins {
-  kotlin("jvm") version "1.3.31"
+  kotlin("jvm") version "1.3.40"
   application
   java
   id("org.jetbrains.dokka") version "0.9.18"
   id("io.gitlab.arturbosch.detekt") version "1.0.0-RC14"
   id("com.github.sherter.google-java-format") version "0.8"
   id("com.github.johnrengelman.shadow") version "5.0.0"
-//  id("org.gretty") version "2.3.1"
 //  checkstyle
-//  war
   war
   id("org.gretty") version "2.3.1"
   jacoco
