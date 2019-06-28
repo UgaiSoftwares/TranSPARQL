@@ -62,14 +62,14 @@ class TransR : Embedding {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!.mmul(rMatrix))
                     synchronized(map) {
                         map[it.key] = predict
                     }
                 }
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
@@ -87,14 +87,14 @@ class TransR : Embedding {
         runBlocking {
             relationMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC.mmul(erMatrix[it.key]), relationMap[it.key]!!)
+                    val predict = Transforms.euclideanDistance(vecC.mmul(erMatrix[it.key]), relationMap[it.key]!!)
                     synchronized(map) {
                         map[it.key] = predict
                     }
                 }
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
@@ -113,14 +113,14 @@ class TransR : Embedding {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!.mmul(rMatrix))
                     synchronized(map) {
                         map[it.key] = predict
                     }
                 }
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {

@@ -17,8 +17,8 @@ class TransETest {
         val predict = transE.predictTail0("A", "r2")
         println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
         assertEquals(4, predict.size)
-        assertEquals(1, transE.predictTail("A", "r2", 0.6).size)
-        assertEquals(4, transE.predictTail("A", "r1", -2.0).size)
+        assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
+        assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
     }
 
     @org.junit.Test
@@ -35,8 +35,8 @@ class TransETest {
         println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
         assertEquals(4, predict.size)
         assertEquals("D", predict.toList()[0].first)
-        assertEquals(1, transE.predictTail("A", "r2", 0.6).size)
-        assertEquals(4, transE.predictTail("A", "r1", -2.0).size)
+        assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
+        assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
     }
 
     @org.junit.Test

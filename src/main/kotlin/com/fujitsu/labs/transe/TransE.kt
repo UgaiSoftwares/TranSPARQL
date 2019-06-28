@@ -47,14 +47,14 @@ class TransE : Embedding {
         runBlocking {
             relationMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, relationMap[it.key]!!)
+                    val predict = Transforms.euclideanDistance(vecC, relationMap[it.key]!!)
                     synchronized(map) {
                         map[it.key] = predict
                     }
                 }
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
@@ -71,14 +71,14 @@ class TransE : Embedding {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
                     synchronized(map) {
                         map[it.key] = predict
                     }
                 }
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
@@ -95,14 +95,14 @@ class TransE : Embedding {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
+                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
                     synchronized(map) {
                         map[it.key] = predict
                     }
                 }
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {

@@ -113,7 +113,7 @@ abstract class Embedding {
      */
     fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> =
             predictTail0(head, relation).filter {
-                it.value > minScore
+                it.value < minScore
             }
 
     /**
@@ -122,7 +122,7 @@ abstract class Embedding {
      */
     private fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> =
             predictRelation0(head, tail).filter {
-                it.value > minScore
+                it.value < minScore
             }
 
     /**
@@ -131,7 +131,7 @@ abstract class Embedding {
      */
     private fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> =
             predictHead0(relation, tail).filter {
-                it.value > minScore
+                it.value < minScore
             }
 
     protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
