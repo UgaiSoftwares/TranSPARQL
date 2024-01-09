@@ -12,7 +12,7 @@ val ktlintCfg by configurations.creating
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.2.1")
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
-    implementation("com.opencsv:opencsv:4.6")
+    implementation("com.opencsv:opencsv:5.9")
     implementation("org.apache.jena:jena-core:3.11.0")
     implementation("org.apache.jena:jena-arq:3.11.0")
     implementation("io.github.microutils:kotlin-logging:1.6.24")
