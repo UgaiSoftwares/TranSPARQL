@@ -10,7 +10,7 @@ repositories {
 val ktlintCfg by configurations.creating
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.2.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.opencsv:opencsv:4.6")
     implementation("org.apache.jena:jena-core:3.11.0")
