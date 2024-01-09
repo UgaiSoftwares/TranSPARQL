@@ -24,7 +24,7 @@ dependencies {
     implementation("org.glassfish.jersey.media:jersey-media-multipart:2.28")
     implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.9.8")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.0.8")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.8")
+    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.20")
     testImplementation("junit:junit:4.12")
     testImplementation("org.assertj:assertj-core:3.12.2")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
