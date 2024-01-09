@@ -40,7 +40,7 @@ plugins {
   application
   java
   id("org.jetbrains.dokka") version "0.9.18"
-  id("io.gitlab.arturbosch.detekt") version "1.0.0-RC14"
+  id("io.gitlab.arturbosch.detekt") version "1.23.4"
   id("com.github.sherter.google-java-format") version "0.8"
   id("com.github.johnrengelman.shadow") version "5.0.0"
 //  checkstyle
@@ -97,10 +97,6 @@ val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) 
   noStdlibLink = true
 }
 
-val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
-  input = files("src/main/kotlin","src/test/kotlin")
-  config = files(projectDir.resolve("detekt-config.yml"))
-}
 
 gretty {
   servletContainer = "jetty9.4"
@@ -124,6 +120,32 @@ tasks.jacocoTestReport {
     xml.isEnabled = true
   }
 }
+
+tasks.withType<Detekt>().configureEach {
+        // Target version of the generated JVM bytecode. It is used for type resolution.
+        jvmTarget = "11"
+        reports {
+            // observe findings in your browser with structure and code snippets
+            html.required.set(true)
+            // checkstyle like format mainly for integrations like Jenkins
+            xml.required.set(true)
+            // similar to the console output, contains issue signature to manually edit baseline files
+            txt.required.set(true)
+            // standardized SARIF format (https://sarifweb.azurewebsites.net/) to support integrations
+            // with Github Code Scanning
+            sarif.required.set(true)
+        }
+}
+
+detekt {
+    source.from(files("src/main/kotlin"))
+    buildUponDefaultConfig = true // preconfigure defaults
+    allRules = false // activate all available (even unstable) rules.
+    // point to your custom config defining rules to run, overwriting default behavior
+    config.from(files("$projectDir/config/detekt/detekt.yml"))
+//    baseline = file("$projectDir/config/baseline.xml") // a way of suppressing issues before introducing detekt
+}
+
 
 tasks.withType<JacocoReport> {
   dependsOn("test")
