@@ -3,7 +3,6 @@ package com.fujitsu.labs.transe
 import org.junit.Assert.assertEquals
 
 class TransETest {
-
     @org.junit.Test
     fun test0() {
         val transE = TransE()
@@ -15,7 +14,7 @@ class TransETest {
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
         val predict = transE.predictTail0("A", "r2")
-        println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
+        println("transE.predictTail0(\"A\", \"r2\") : $predict")
         assertEquals(4, predict.size)
         assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
         assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
@@ -32,7 +31,7 @@ class TransETest {
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
         val predict = transE.predictTail0("A", "r2")
-        println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
+        println("transE.predictTail0(\"A\", \"r2\") : $predict")
         assertEquals(4, predict.size)
         assertEquals("D", predict.toList()[0].first)
         assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
@@ -48,6 +47,7 @@ class TransETest {
         transE.run()
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
+
         /**
          * TAIL の予測
          */
@@ -72,6 +72,7 @@ class TransETest {
         transE.run()
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
+
         /**
          * TAIL の予測
          */
@@ -105,6 +106,7 @@ class TransETest {
         transE.run()
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
+
         /**
          * TAIL の予測
          */

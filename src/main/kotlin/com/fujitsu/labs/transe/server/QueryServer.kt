@@ -1,12 +1,11 @@
 package com.fujitsu.labs.transe.server
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import javax.inject.Singleton
-import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.Embedding
-import com.fujitsu.labs.transe.TransE
-import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.ExtendedModel
+import com.fujitsu.labs.transe.LoadQuery
+import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.TransE
 import io.swagger.v3.oas.annotations.Operation
 import mu.KotlinLogging
 import org.apache.jena.query.QueryExecutionFactory
@@ -14,13 +13,14 @@ import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
 import java.io.ByteArrayOutputStream
 import java.util.Properties
+import javax.inject.Singleton
+import javax.ws.rs.Consumes
+import javax.ws.rs.DefaultValue
 import javax.ws.rs.GET
 import javax.ws.rs.POST
 import javax.ws.rs.Path
-import javax.ws.rs.QueryParam
-import javax.ws.rs.DefaultValue
 import javax.ws.rs.Produces
-import javax.ws.rs.Consumes
+import javax.ws.rs.QueryParam
 import javax.ws.rs.core.MediaType
 
 /**
@@ -45,17 +45,23 @@ class QueryServer {
         logger.info("Loading RDF File")
     }
 
-    @Operation(summary = "Query API",
-            description = "SPARQL Like Query API")
+    @Operation(
+        summary = "Query API",
+        description = "SPARQL Like Query API",
+    )
     @Path("/query")
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    fun getDiseases(@DefaultValue("") @QueryParam("query") query: String): List<String> {
+    fun getDiseases(
+        @DefaultValue("") @QueryParam("query") query: String,
+    ): List<String> {
         return rdf.entities
     }
 
-    @Operation(summary = "Query API",
-            description = "SPARQL Like Query API")
+    @Operation(
+        summary = "Query API",
+        description = "SPARQL Like Query API",
+    )
     @Path("/query0")
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
