@@ -17,7 +17,7 @@ dependencies {
     implementation("org.apache.jena:jena-arq:3.11.0")
     implementation("io.github.microutils:kotlin-logging:1.6.24")
     implementation("org.slf4j:slf4j-api:1.7.26")
-    implementation("org.slf4j:slf4j-log4j12:1.7.26")
+    implementation("org.slf4j:slf4j-log4j12:2.0.12")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.28")
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.28")
     implementation("org.glassfish.jersey.inject:jersey-hk2:2.28")
