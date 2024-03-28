@@ -13,15 +13,17 @@ dependencies {
     implementation("org.apache.jena:jena-core:3.11.0")
     implementation("org.apache.jena:jena-arq:3.11.0")
     implementation("io.github.oshai:kotlin-logging-jvm:6.0.3")
-    implementation("ch.qos.logback:logback-classic:1.5.3")
-    implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.28")
-    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.28")
-    implementation("org.glassfish.jersey.inject:jersey-hk2:2.28")
-    implementation("org.glassfish.jersey.media:jersey-media-multipart:2.28")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.9.8")
-    implementation("io.swagger.core.v3:swagger-jaxrs2:2.0.8")
+    implementation("ch.qos.logback:logback-classic:1.4.14")
+//    implementation("ch.qos.logback:logback-access:1.4.14")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.42")
+    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.42")
+    implementation("org.glassfish.jersey.inject:jersey-hk2:2.42")
+    implementation("org.glassfish.jersey.media:jersey-media-multipart:2.42")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.17.0")
+    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.21")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.21")
-    testImplementation("junit:junit:4.12")
+    implementation("io.swagger.core.v3:swagger-annotations:2.2.21")
+    testImplementation("junit:junit:4.13.2")
     testImplementation("org.assertj:assertj-core:3.12.2")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
     providedCompile("javax:javaee-api:7.0")
@@ -39,7 +41,7 @@ plugins {
     id("com.github.spotbugs") version "6.0.4"
     id("com.diffplug.spotless") version "6.23.3"
     id("org.jlleitschuh.gradle.ktlint") version "12.0.3"
-    id("org.gretty") version "4.1.2"
+    id("org.gretty") version "3.1.2"
 //  checkstyle
     war
     jacoco
@@ -173,7 +175,7 @@ detekt {
 }
 
 gretty {
-    servletContainer = "jetty11"
+    servletContainer = "jetty10"
 }
 
 jacoco {
