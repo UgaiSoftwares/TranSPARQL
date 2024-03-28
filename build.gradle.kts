@@ -9,7 +9,7 @@ repositories {
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
-    implementation("com.opencsv:opencsv:4.6")
+    implementation("com.opencsv:opencsv:5.9")
     implementation("org.apache.jena:jena-core:3.11.0")
     implementation("org.apache.jena:jena-arq:3.11.0")
     implementation("io.github.oshai:kotlin-logging-jvm:6.0.3")
