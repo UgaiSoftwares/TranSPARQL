@@ -1,13 +1,10 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import io.gitlab.arturbosch.detekt.Detekt
-import org.gradle.api.tasks.Copy
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
 repositories {
     mavenCentral()
 }
-
-val ktlintCfg by configurations.creating
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
@@ -15,9 +12,8 @@ dependencies {
     implementation("com.opencsv:opencsv:4.6")
     implementation("org.apache.jena:jena-core:3.11.0")
     implementation("org.apache.jena:jena-arq:3.11.0")
-    implementation("io.github.microutils:kotlin-logging:1.6.24")
-    implementation("org.slf4j:slf4j-api:1.7.26")
-    implementation("org.slf4j:slf4j-log4j12:1.7.26")
+    implementation("io.github.oshai:kotlin-logging-jvm:6.0.3")
+    implementation("ch.qos.logback:logback-classic:1.5.3")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.28")
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.28")
     implementation("org.glassfish.jersey.inject:jersey-hk2:2.28")
@@ -58,9 +54,6 @@ tasks {
         distributionType = Wrapper.DistributionType.ALL
     }
 
-    withType<Copy> {
-        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    }
     withType<Jar> {
         manifest {
             attributes(mapOf("Main-Class" to application.mainClass))
@@ -200,7 +193,7 @@ spotless {
         removeUnusedImports()
 
         // Choose one of these formatters.
-        googleJavaFormat("1.19.1") // has its own section below
+        googleJavaFormat("1.21.0") // has its own section below
         formatAnnotations() // fixes formatting of type annotations, see below
     }
 }
