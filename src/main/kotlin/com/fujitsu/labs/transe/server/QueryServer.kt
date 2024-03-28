@@ -66,7 +66,7 @@ class QueryServer {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    fun postDiseases(queryTriple: List<List<String>>): String {
+    fun postDiseases(queryTriple: List<List<String>>): Map<String, String> {
         logger.info("Query CSV Loading...")
         val queryObject = LoadQuery(makeTripleList(queryTriple))
         val exps = queryObject.exps
@@ -82,7 +82,7 @@ class QueryServer {
         st.close()
         val mapper = ObjectMapper()
         val json = mapper.writeValueAsString(extendedModel.predictMap)
-        return "{ \"resultset\": ${st.toString("UTF-8")}, \"score\": $json }"
+        return mapOf(Pair("resultset", st.toString("UTF-8")), Pair("score", json))
     }
 
     private fun makeTripleList(query: List<List<String>>): List<Triple<String, String, String>> {
