@@ -1,7 +1,7 @@
 package com.fujitsu.labs.transe
 
 import com.opencsv.CSVReader
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
 import java.io.IOException
