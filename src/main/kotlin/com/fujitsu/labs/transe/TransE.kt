@@ -5,10 +5,10 @@
  */
 package com.fujitsu.labs.transe
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
 import org.nd4j.linalg.ops.transforms.Transforms
 import kotlin.system.measureTimeMillis
 
