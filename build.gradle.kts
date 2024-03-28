@@ -11,7 +11,7 @@ dependencies {
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.opencsv:opencsv:5.9")
     implementation("org.apache.jena:jena-core:3.11.0")
-    implementation("org.apache.jena:jena-arq:3.11.0")
+    implementation("org.apache.jena:jena-arq:5.0.0")
     implementation("io.github.oshai:kotlin-logging-jvm:6.0.3")
     implementation("ch.qos.logback:logback-classic:1.4.14")
 //    implementation("ch.qos.logback:logback-access:1.4.14")
