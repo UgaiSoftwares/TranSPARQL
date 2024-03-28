@@ -2,7 +2,7 @@
 
 グラフの埋め込みを利用したグラフ予測プログラム(headとrelationからtailを予測する)
 
-利用方法
+## 利用方法
 
      git clone http://gitlab.forum.ac2.flab.fujitsu.co.jp/publicsoftware/transe.git
      cd transe
@@ -38,7 +38,7 @@ query.csvは
     java -jar build/libs/transe-all.jar -h
 で確認してください
 
-動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
+## 動作環境：Windows10とLinuxで確認済み (JDK17以上が必要) MacOSでも動くはず
 
 - 現在 master, coroutine, fastTransE の3つのブランチがあります。
 - master : ベタな実装で　ほぼ　https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp　のパクリです。初期化の部分などでthreadを使って高速化しています。
