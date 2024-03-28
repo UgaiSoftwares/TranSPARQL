@@ -15,7 +15,7 @@
         },
     "servers": [
         {
-          "url": "http://granados.ling.flab.fujitsu.co.jp:8989/transe/",
+          "url": "http://localhost:8080/TransE/",
             "variables": {}
     }
     ]
