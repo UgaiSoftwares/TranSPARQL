@@ -24,7 +24,7 @@ dependencies {
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.21")
     implementation("io.swagger.core.v3:swagger-annotations:2.2.21")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.assertj:assertj-core:3.12.2")
+    testImplementation("org.assertj:assertj-core:3.25.3")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
     providedCompile("javax:javaee-api:7.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
