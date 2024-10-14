@@ -12,7 +12,7 @@ dependencies {
     implementation("com.opencsv:opencsv:5.9")
     implementation("org.apache.jena:jena-core:5.0.0")
     implementation("org.apache.jena:jena-arq:5.0.0")
-    implementation("io.github.oshai:kotlin-logging-jvm:6.0.9")
+    implementation("io.github.oshai:kotlin-logging-jvm:7.0.0")
     implementation("ch.qos.logback:logback-classic:1.5.3")
 //    implementation("ch.qos.logback:logback-access:1.4.14")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.42")
