@@ -68,7 +68,7 @@ tasks {
     }
 
     compileTestKotlin {
-                compilerOptions.jvmTarget.set(JvmTarget.JVM_11)
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_11)
         doLast { println("Finished compiling Kotlin Test source code") }
     }
 
