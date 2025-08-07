@@ -1,5 +1,5 @@
-import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import io.gitlab.arturbosch.detekt.Detekt
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
 repositories {
@@ -63,12 +63,12 @@ tasks {
     }
 
     compileKotlin {
-        kotlinOptions.jvmTarget = "11"
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_11)
         doLast { println("Finished compiling Kotlin source code") }
     }
 
     compileTestKotlin {
-        kotlinOptions.jvmTarget = "11"
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_11)
         doLast { println("Finished compiling Kotlin Test source code") }
     }
 
@@ -143,10 +143,11 @@ tasks {
         }
     }
 
-    withType<ShadowJar> {
+    shadowJar {
         manifest {
             attributes["Main-Class"] = application.mainClass
         }
+        minimize()
     }
 }
 
