@@ -143,10 +143,11 @@ tasks {
         }
     }
 
-    withType<ShadowJar> {
+    shadowJar {
         manifest {
             attributes["Main-Class"] = application.mainClass
         }
+        minimize()
     }
 }
 
