@@ -39,7 +39,7 @@ plugins {
     id("com.gradleup.shadow") version "8.3.9"
     id("com.github.jk1.dependency-license-report") version "2.9"
     id("com.github.spotbugs") version "6.0.25"
-    id("com.diffplug.spotless") version "6.25.0"
+    id("com.diffplug.spotless") version "7.2.1"
     id("org.jlleitschuh.gradle.ktlint") version "12.1.1"
     id("org.gretty") version "3.1.2"
 //  checkstyle
