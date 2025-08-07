@@ -34,7 +34,7 @@ plugins {
     kotlin("jvm") version "2.2.0"
     application
     java
-    id("org.jetbrains.dokka") version "1.9.20"
+    id("org.jetbrains.dokka") version "2.0.0"
     id("io.gitlab.arturbosch.detekt") version "1.23.7"
     id("com.gradleup.shadow") version "8.3.9"
     id("com.github.jk1.dependency-license-report") version "2.9"
@@ -100,24 +100,6 @@ tasks {
         classDirectories.setFrom(files(listOf("build/classes/kotlin/main")))
         //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
         sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
-    }
-
-    dokkaHtml.configure {
-        dokkaSourceSets {
-            configureEach {
-                jdkVersion.set(11)
-                noStdlibLink.set(true)
-            }
-        }
-    }
-
-    dokkaJavadoc.configure {
-        dokkaSourceSets {
-            configureEach {
-                jdkVersion.set(11)
-                noStdlibLink.set(true)
-            }
-        }
     }
 
     test {
