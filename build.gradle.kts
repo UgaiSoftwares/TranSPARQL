@@ -56,7 +56,7 @@ tasks {
         distributionType = Wrapper.DistributionType.ALL
     }
 
-    withType<Jar> {
+    jar {
         manifest {
             attributes(mapOf("Main-Class" to application.mainClass))
         }
