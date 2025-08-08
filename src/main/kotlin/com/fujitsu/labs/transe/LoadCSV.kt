@@ -15,7 +15,10 @@ import java.io.FileReader
  * CSVのファイル名を入力として、予測モジュールの入力を作成する
  * @param fileName ファイル名.
  */
-class LoadCSV(private val fileName: String, private val separator: Char = ',') : RDFModel {
+class LoadCSV(
+    private val fileName: String,
+    private val separator: Char = ',',
+) : RDFModel {
     private val logger = KotlinLogging.logger {}
 
     /**

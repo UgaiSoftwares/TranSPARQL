@@ -175,9 +175,7 @@ abstract class Embedding {
         x: Double,
         miu: Double,
         sigma: Double,
-    ): Double {
-        return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
-    }
+    ): Double = 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
 
     protected fun randn(
         miu: Double,
@@ -207,8 +205,9 @@ abstract class Embedding {
     protected fun norm(a: DoubleArray) {
         val x = vecLen(a)
         if (x > 1) {
-            for (ii in a.indices)
+            for (ii in a.indices) {
                 a[ii] /= x
+            }
         }
     }
 
