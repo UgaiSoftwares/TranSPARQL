@@ -22,7 +22,7 @@ dependencies {
     implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.19.2")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.36")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.36")
-    implementation("io.swagger.core.v3:swagger-annotations:2.2.23")
+    implementation("io.swagger.core.v3:swagger-annotations:2.2.36")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.assertj:assertj-core:3.25.3")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
