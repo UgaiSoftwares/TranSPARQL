@@ -15,7 +15,7 @@ dependencies {
     implementation("io.github.oshai:kotlin-logging-jvm:7.0.12")
     implementation("ch.qos.logback:logback-classic:1.5.18")
 //    implementation("ch.qos.logback:logback-access:1.4.14")
-    implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.1.10")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.1.11")
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.1.10")
     implementation("org.glassfish.jersey.inject:jersey-hk2:3.1.10")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:3.1.10")
