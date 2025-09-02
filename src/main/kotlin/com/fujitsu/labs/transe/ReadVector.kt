@@ -15,7 +15,11 @@ import java.io.FileReader
  * CSVのファイル名を入力として、予測モジュールの入力を作成する
  * @param fileName ファイル名.
  */
-class ReadVector(private val entityVector: String, private val relationVector: String, private val separator: Char = ',') {
+class ReadVector(
+    private val entityVector: String,
+    private val relationVector: String,
+    private val separator: Char = ',',
+) {
     private val logger = KotlinLogging.logger {}
     val entityMap: MutableMap<String, INDArray> = mutableMapOf()
     val relationMap: MutableMap<String, INDArray> = mutableMapOf()

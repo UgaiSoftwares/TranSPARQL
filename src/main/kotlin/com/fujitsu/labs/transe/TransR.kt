@@ -72,7 +72,11 @@ class TransR : Embedding {
                 }
             }
         }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     /**
@@ -100,7 +104,11 @@ class TransR : Embedding {
                 }
             }
         }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     /**
@@ -129,7 +137,11 @@ class TransR : Embedding {
                 }
             }
         }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     override fun prepare(
@@ -228,11 +240,13 @@ class TransR : Embedding {
         }
         var sum = 0.0
         if (l1Flag) {
-            for (ii in 0 until m)
+            for (ii in 0 until m) {
                 sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
+            }
         } else {
-            for (ii in 0 until m)
+            for (ii in 0 until m) {
                 sum += sqr(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
+            }
         }
         return sum
     }
@@ -257,14 +271,16 @@ class TransR : Embedding {
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    for (ii in 0 until m)
+                    for (ii in 0 until m) {
                         relationVec[i][ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
+                    }
                 }
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until entityNum) {
-                    for (ii in 0 until n)
+                    for (ii in 0 until n) {
                         entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                    }
                     norm(entityVec[i])
                 }
             }
@@ -290,12 +306,14 @@ class TransR : Embedding {
                         pr = 500.0
                     }
                     if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j)))
+                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
                             j = randMax(entityNum)
+                        }
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
+                        while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
                             j = randMax(entityNum)
+                        }
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
                     runBlocking {
@@ -408,16 +426,18 @@ class TransR : Embedding {
             var x = 0.0
             for (ii in 0 until m) {
                 var tmp = 0.0
-                for (jj in 0 until n)
+                for (jj in 0 until n) {
                     tmp += aa[jj][ii] * a[jj]
+                }
                 x += sqr(tmp)
             }
             if (x > 1) {
                 val lambda = 1.0
                 for (ii in 0 until m) {
                     var tmp = 0.0
-                    for (jj in 0 until n)
+                    for (jj in 0 until n) {
                         tmp += aa[jj][ii] * a[jj]
+                    }
                     tmp *= 2.0
                     for (jj in 0 until n) {
                         aa[jj][ii] -= rate * lambda * tmp * a[jj]
@@ -430,7 +450,5 @@ class TransR : Embedding {
         }
     }
 
-    private fun sqr(x: Double): Double {
-        return x * x
-    }
+    private fun sqr(x: Double): Double = x * x
 }

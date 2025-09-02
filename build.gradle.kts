@@ -7,41 +7,41 @@ repositories {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
-    implementation("com.opencsv:opencsv:5.9")
+    implementation("com.opencsv:opencsv:5.12.0")
     implementation("org.apache.jena:jena-core:5.5.0")
     implementation("org.apache.jena:jena-arq:5.5.0")
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.0")
-    implementation("ch.qos.logback:logback-classic:1.5.3")
+    implementation("io.github.oshai:kotlin-logging-jvm:7.0.13")
+    implementation("ch.qos.logback:logback-classic:1.5.18")
 //    implementation("ch.qos.logback:logback-access:1.4.14")
-    implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.42")
-    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.42")
-    implementation("org.glassfish.jersey.inject:jersey-hk2:2.42")
-    implementation("org.glassfish.jersey.media:jersey-media-multipart:2.42")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.18.0")
-    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.21")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.21")
-    implementation("io.swagger.core.v3:swagger-annotations:2.2.23")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.1.11")
+    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.1.11")
+    implementation("org.glassfish.jersey.inject:jersey-hk2:3.1.10")
+    implementation("org.glassfish.jersey.media:jersey-media-multipart:3.1.11")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.19.2")
+    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.36")
+    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.36")
+    implementation("io.swagger.core.v3:swagger-annotations:2.2.36")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.assertj:assertj-core:3.25.3")
+    testImplementation("org.assertj:assertj-core:3.27.4")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:8.0.1")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
 plugins {
-    kotlin("jvm") version "2.2.0"
+    kotlin("jvm") version "2.2.10"
     application
     java
-    id("org.jetbrains.dokka") version "1.9.20"
-    id("io.gitlab.arturbosch.detekt") version "1.23.7"
-    id("com.gradleup.shadow") version "8.3.9"
+    id("org.jetbrains.dokka") version "2.0.0"
+    id("io.gitlab.arturbosch.detekt") version "1.23.8"
+    id("com.gradleup.shadow") version "9.0.1"
     id("com.github.jk1.dependency-license-report") version "2.9"
-    id("com.github.spotbugs") version "6.0.25"
-    id("com.diffplug.spotless") version "6.25.0"
-    id("org.jlleitschuh.gradle.ktlint") version "12.1.1"
-    id("org.gretty") version "3.1.2"
+    id("com.github.spotbugs") version "6.2.4"
+    id("com.diffplug.spotless") version "7.2.1"
+    id("org.jlleitschuh.gradle.ktlint") version "13.0.0"
+    id("org.gretty") version "4.1.7"
 //  checkstyle
     war
     jacoco
@@ -56,7 +56,7 @@ tasks {
         distributionType = Wrapper.DistributionType.ALL
     }
 
-    withType<Jar> {
+    jar {
         manifest {
             attributes(mapOf("Main-Class" to application.mainClass))
         }
@@ -100,24 +100,6 @@ tasks {
         classDirectories.setFrom(files(listOf("build/classes/kotlin/main")))
         //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
         sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
-    }
-
-    dokkaHtml.configure {
-        dokkaSourceSets {
-            configureEach {
-                jdkVersion.set(11)
-                noStdlibLink.set(true)
-            }
-        }
-    }
-
-    dokkaJavadoc.configure {
-        dokkaSourceSets {
-            configureEach {
-                jdkVersion.set(11)
-                noStdlibLink.set(true)
-            }
-        }
     }
 
     test {
@@ -175,11 +157,11 @@ detekt {
 }
 
 gretty {
-    servletContainer = "jetty10"
+    servletContainer = "jetty11"
 }
 
 jacoco {
-    toolVersion = "0.8.12"
+    toolVersion = "0.8.13"
 }
 
 spotbugs {
@@ -195,7 +177,7 @@ spotless {
         removeUnusedImports()
 
         // Choose one of these formatters.
-        googleJavaFormat("1.24.0") // has its own section below
+        googleJavaFormat("1.28.0") // has its own section below
         formatAnnotations() // fixes formatting of type annotations, see below
     }
 }

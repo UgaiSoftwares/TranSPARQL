@@ -56,7 +56,11 @@ class TransE : Embedding {
                 }
             }
         }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     /**
@@ -83,7 +87,11 @@ class TransE : Embedding {
                 }
             }
         }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     /**
@@ -110,7 +118,11 @@ class TransE : Embedding {
                 }
             }
         }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     override fun prepare(
@@ -239,8 +251,9 @@ class TransE : Embedding {
                         }
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
+                        while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
                             j = randMax(entityNum)
+                        }
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
                     runBlocking {
@@ -272,11 +285,13 @@ class TransE : Embedding {
     ): Double {
         var sum = 0.0
         if (l1Flag) {
-            for (ii in 0 until n)
+            for (ii in 0 until n) {
                 sum += Math.abs(entityVec[e2][ii] - entityVec[e1][ii] - relationVec[rel][ii])
+            }
         } else {
-            for (ii in 0 until n)
+            for (ii in 0 until n) {
                 sum += Math.pow(entityVec[e2][ii] - entityVec[e1][ii] - relationVec[rel][ii], 2.0)
+            }
         }
         return sum
     }
