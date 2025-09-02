@@ -157,7 +157,7 @@ detekt {
 }
 
 gretty {
-    servletContainer = "jetty10"
+    servletContainer = "jetty11"
 }
 
 jacoco {
