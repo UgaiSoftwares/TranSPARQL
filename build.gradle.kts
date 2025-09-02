@@ -19,7 +19,7 @@ dependencies {
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.1.11")
     implementation("org.glassfish.jersey.inject:jersey-hk2:3.1.10")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:3.1.11")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.19.2")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.20.0")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.36")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.36")
     implementation("io.swagger.core.v3:swagger-annotations:2.2.36")
@@ -38,9 +38,9 @@ plugins {
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
     id("com.gradleup.shadow") version "9.0.1"
     id("com.github.jk1.dependency-license-report") version "2.9"
-    id("com.github.spotbugs") version "6.2.4"
+    id("com.github.spotbugs") version "6.2.6"
     id("com.diffplug.spotless") version "7.2.1"
-    id("org.jlleitschuh.gradle.ktlint") version "13.0.0"
+    id("org.jlleitschuh.gradle.ktlint") version "13.1.0"
     id("org.gretty") version "4.1.7"
 //  checkstyle
     war
