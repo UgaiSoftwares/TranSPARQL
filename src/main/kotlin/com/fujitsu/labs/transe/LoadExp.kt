@@ -28,14 +28,14 @@ class LoadExp(
         var csvReader: CSVReader? = null
 
         try {
-            logger.debug("--- Read line by line ---")
+            logger.debug { "--- Read line by line ---" }
 
             fileReader = BufferedReader(FileReader(fileName))
             csvReader = CSVReader(fileReader)
 
             val record: Array<String>? = csvReader.readNext()
             if (record != null) {
-                logger.debug(record[0] + " | " + record[1] + " | " + record[2])
+                logger.debug { record[0] + " | " + record[1] + " | " + record[2] }
                 if (isVar(record[0])) {
                     val variable = parseVar(record[0])
                     head = variable.first
@@ -63,14 +63,14 @@ class LoadExp(
             }
             csvReader.close()
         } catch (e: IOException) {
-            logger.error("Reading CSV Error!")
+            logger.error { "Reading CSV Error!" }
             e.printStackTrace()
         } finally {
             try {
                 fileReader!!.close()
                 csvReader!!.close()
             } catch (e: IOException) {
-                logger.error("Closing fileReader/csvParser Error!")
+                logger.error { "Closing fileReader/csvParser Error!" }
             }
         }
     }

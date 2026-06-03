@@ -1,6 +1,6 @@
 package com.fujitsu.labs.transe.server
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadQuery
@@ -13,15 +13,15 @@ import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
 import java.io.ByteArrayOutputStream
 import java.util.Properties
-import javax.inject.Singleton
-import javax.ws.rs.Consumes
-import javax.ws.rs.DefaultValue
-import javax.ws.rs.GET
-import javax.ws.rs.POST
-import javax.ws.rs.Path
-import javax.ws.rs.Produces
-import javax.ws.rs.QueryParam
-import javax.ws.rs.core.MediaType
+import jakarta.inject.Singleton
+import jakarta.ws.rs.Consumes
+import jakarta.ws.rs.DefaultValue
+import jakarta.ws.rs.GET
+import jakarta.ws.rs.POST
+import jakarta.ws.rs.Path
+import jakarta.ws.rs.Produces
+import jakarta.ws.rs.QueryParam
+import jakarta.ws.rs.core.MediaType
 
 /**
  *
@@ -51,7 +51,7 @@ class QueryServer {
                     .path,
             )
         transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
-        logger.info("Loading RDF File")
+        logger.info { "Loading RDF File" }
     }
 
     @Operation(
@@ -74,16 +74,16 @@ class QueryServer {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     fun postDiseases(queryTriple: List<List<String>>): Map<String, String> {
-        logger.info("Query CSV Loading...")
+        logger.info { "Query CSV Loading..." }
         val queryObject = LoadQuery(makeTripleList(queryTriple))
         val exps = queryObject.exps
-        logger.debug(exps.toString())
-        logger.debug(queryObject.getQueryString())
+        logger.debug { exps.toString() }
+        logger.debug { queryObject.getQueryString() }
         val extendedModel = ExtendedModel(transE, rdf.model, exps)
         val query = QueryFactory.create(queryObject.getQueryString())
-        logger.info("Start Query Execution...")
+        logger.info { "Start Query Execution..." }
         val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
-        logger.info("End Query Execution...")
+        logger.info { "End Query Execution..." }
         val st = ByteArrayOutputStream()
         ResultSetFormatter.outputAsJSON(st, resultSet)
         st.close()

@@ -31,7 +31,7 @@ class LoadCSV(
 
     init {
 
-        logger.info("--- Read line by line ---")
+        logger.info { "--- Read line by line ---" }
         val entityList: MutableList<String> = mutableListOf()
         val relationList: MutableList<String> = mutableListOf()
         val tripleList: MutableList<Triple<String, String, String>> = mutableListOf()
@@ -49,20 +49,21 @@ class LoadCSV(
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            entityList.add(record[0])
-            entityList.add(record[2])
-            relationList.add(record[1])
-            tripleList.add(Triple(record[0], record[2], record[1]))
-            var head = record[0]
+            val row = record
+            logger.debug { row[0] + " | " + row[1] + " | " + row[2] }
+            entityList.add(row[0])
+            entityList.add(row[2])
+            relationList.add(row[1])
+            tripleList.add(Triple(row[0], row[2], row[1]))
+            var head = row[0]
             if (!head.startsWith("http")) {
                 head = "http://ex.com/" + head
             }
-            var relation = record[1]
+            var relation = row[1]
             if (!relation.startsWith("http")) {
                 relation = "http://ex.com/" + relation
             }
-            var tail = record[2]
+            var tail = row[2]
             if (!tail.startsWith("http")) {
                 tail = "http://ex.com/" + tail
             }
