@@ -33,7 +33,7 @@ class TransR : Embedding {
 
     constructor() : super() {
         m = n
-        logger.debug(property.toString())
+        logger.debug { property.toString() }
     }
 
     private var relationMatrixMap: Map<String, INDArray> = mapOf()
@@ -220,8 +220,8 @@ class TransR : Embedding {
                 }
             }
         }
-        logger.info("relationNum=$relationNum")
-        logger.info("entityNum=$entityNum")
+        logger.info { "relationNum=$relationNum" }
+        logger.info { "entityNum=$entityNum" }
         return this
     }
 
@@ -291,7 +291,7 @@ class TransR : Embedding {
     private fun bfgs() {
         res = 0.0
         val batchSize = fbH.size / nbatches
-        logger.info("batchsize : $batchSize")
+        logger.info { "batchsize : $batchSize" }
         relationTmp = relationVec.clone()
         entityTmp = entityVec.clone()
         aTmp = a.clone()
@@ -338,7 +338,7 @@ class TransR : Embedding {
                 entityVec = entityTmp
                 a = aTmp
             }
-            logger.info("epoch:$epoch $res")
+            logger.info { "epoch:$epoch $res" }
         }
     }
 

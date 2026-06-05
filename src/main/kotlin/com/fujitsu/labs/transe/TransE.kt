@@ -29,7 +29,7 @@ class TransE : Embedding {
 
     constructor(fileName: String) : super(fileName)
     constructor() : super() {
-        logger.debug(property.toString())
+        logger.debug { property.toString() }
     }
 
     /**
@@ -194,13 +194,13 @@ class TransE : Embedding {
                 }
             }
         }
-        logger.info("relationNum=$relationNum")
-        logger.info("entityNum=$entityNum")
+        logger.info { "relationNum=$relationNum" }
+        logger.info { "entityNum=$entityNum" }
         return this
     }
 
     override fun run() {
-        logger.info("Start Initializing")
+        logger.info { "Start Initializing" }
         var timeElapsed =
             measureTimeMillis {
                 relationVec = Array(relationNum) { DoubleArray(n) }
@@ -224,15 +224,15 @@ class TransE : Embedding {
                     }
                 }
             }
-        logger.info("End Initializing (${timeElapsed}ms)")
+        logger.info { "End Initializing (${timeElapsed}ms)" }
         bfgs()
     }
 
     private fun bfgs() {
-        logger.info("Start BFGS")
+        logger.info { "Start BFGS" }
         res = 0.0
         val batchsize = fbH.size / nbatches
-        logger.info("batchsize: $batchsize")
+        logger.info { "batchsize: $batchsize" }
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
@@ -274,7 +274,7 @@ class TransE : Embedding {
                 relationVec = relationTmp
                 entityVec = entityTmp
             }
-            logger.info("epoch:$epoch $res")
+            logger.info { "epoch:$epoch $res" }
         }
     }
 

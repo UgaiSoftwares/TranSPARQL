@@ -26,7 +26,7 @@ class ReadVector(
 
     init {
 
-        logger.info("--- Read line by line ---")
+        logger.info { "--- Read line by line ---" }
 
         val parser =
             CSVParserBuilder()
@@ -41,12 +41,13 @@ class ReadVector(
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            val vec0 = DoubleArray(record.size - 1)
-            for (i in 1 until record.size) {
-                vec0[i - 1] = record[i].toDouble()
+            val row = record
+            logger.debug { row[0] + " | " + row[1] + " | " + row[2] }
+            val vec0 = DoubleArray(row.size - 1)
+            for (i in 1 until row.size) {
+                vec0[i - 1] = row[i].toDouble()
             }
-            entityMap[record[0]] = Nd4j.create(vec0)
+            entityMap[row[0]] = Nd4j.create(vec0)
             record = csvReader.readNext()
         }
 
@@ -60,12 +61,13 @@ class ReadVector(
                 .build()
         record = csvReader.readNext()
         while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            val vec0 = DoubleArray(record.size - 1)
-            for (i in 1 until record.size) {
-                vec0[i - 1] = record[i].toDouble()
+            val row = record
+            logger.debug { row[0] + " | " + row[1] + " | " + row[2] }
+            val vec0 = DoubleArray(row.size - 1)
+            for (i in 1 until row.size) {
+                vec0[i - 1] = row[i].toDouble()
             }
-            relationMap[record[0]] = Nd4j.create(vec0)
+            relationMap[row[0]] = Nd4j.create(vec0)
             record = csvReader.readNext()
         }
 

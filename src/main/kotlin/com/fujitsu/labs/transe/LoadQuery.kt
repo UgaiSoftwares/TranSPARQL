@@ -26,27 +26,28 @@ class LoadQuery {
 
     constructor(triples: List<Triple<String, String, String>>) {
         triples.forEach { record ->
-            logger.debug(record.first + " | " + record.second + " | " + record.third)
+            logger.debug { record.first + " | " + record.second + " | " + record.third }
             addTriple(record.first, record.second, record.third)
-            logger.debug(queryString)
+            logger.debug { queryString }
         }
         queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
-        logger.debug(queryString)
+        logger.debug { queryString }
     }
 
     constructor(fileName: String) {
-        logger.info("--- Read line by line ---")
+        logger.info { "--- Read line by line ---" }
         var fileReader = BufferedReader(FileReader(fileName))
         var csvReader = CSVReader(fileReader)
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            addTriple(record[0], record[1], record[2])
+            val row = record
+            logger.debug { row[0] + " | " + row[1] + " | " + row[2] }
+            addTriple(row[0], row[1], row[2])
             record = csvReader.readNext()
         }
         queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
-        logger.debug(queryString)
+        logger.debug { queryString }
         fileReader.close()
         csvReader.close()
     }
@@ -74,7 +75,7 @@ class LoadQuery {
             exps.add(Exp(first, relation, third, relation, "relation", variable.second))
             queryString = queryString + "$head ?$relation $tail .\n"
         } else if (isVar(third)) {
-            logger.debug("Third")
+            logger.debug { "Third" }
             val variable = parseVar(third)
             tail = variable.first
             head = fixURI(first)
@@ -87,7 +88,7 @@ class LoadQuery {
             tail = fixURI0(third)
             queryString = queryString + "$head $relation $tail .\n"
         }
-        logger.debug(queryString)
+        logger.debug { queryString }
     }
 
     private fun isVar(str: String): Boolean = str.startsWith("??")
