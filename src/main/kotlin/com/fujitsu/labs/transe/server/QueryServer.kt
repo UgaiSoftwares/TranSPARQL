@@ -1,6 +1,5 @@
 package com.fujitsu.labs.transe.server
 
-import tools.jackson.databind.ObjectMapper
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadQuery
@@ -8,11 +7,6 @@ import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.swagger.v3.oas.annotations.Operation
-import org.apache.jena.query.QueryExecutionFactory
-import org.apache.jena.query.QueryFactory
-import org.apache.jena.query.ResultSetFormatter
-import java.io.ByteArrayOutputStream
-import java.util.Properties
 import jakarta.inject.Singleton
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.DefaultValue
@@ -22,6 +16,12 @@ import jakarta.ws.rs.Path
 import jakarta.ws.rs.Produces
 import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.MediaType
+import org.apache.jena.query.QueryExecutionFactory
+import org.apache.jena.query.QueryFactory
+import org.apache.jena.query.ResultSetFormatter
+import tools.jackson.databind.ObjectMapper
+import java.io.ByteArrayOutputStream
+import java.util.Properties
 
 /**
  *
