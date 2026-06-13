@@ -27,7 +27,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
-    providedCompile("jakarta.platform:jakarta.jakartaee-api:10.0.0")
+    providedCompile("jakarta.platform:jakarta.jakartaee-api:11.0.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
