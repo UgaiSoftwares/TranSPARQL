@@ -40,7 +40,7 @@ plugins {
     id("com.gradleup.shadow") version "9.4.3"
     id("com.github.jk1.dependency-license-report") version "3.1.4"
     id("com.github.spotbugs") version "6.5.8"
-    id("com.diffplug.spotless") version "8.6.0"
+    id("com.diffplug.spotless") version "8.8.0"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
     id("org.gretty") version "5.0.2"
 //  checkstyle
