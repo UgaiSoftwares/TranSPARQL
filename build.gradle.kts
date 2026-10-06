@@ -18,7 +18,7 @@ dependencies {
 //    implementation("ch.qos.logback:logback-access:1.4.14")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.3")
     implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.2")
-    implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.2")
+    implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.3")
     implementation("tools.jackson.core:jackson-databind:3.2.3")
     implementation("tools.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:3.2.3")
     implementation("io.swagger.core.v3:swagger-jaxrs2-jakarta:2.2.55")
