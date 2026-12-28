@@ -47,6 +47,10 @@ To list the available command-line options, run the following command.
 
 Set `batchSize` in the properties file to choose the number of training triples sampled per update. If omitted, TransE derives the batch size from the training set size and the existing `nbatches` setting. Each batch is sampled independently without replacement within the batch. By default, a negative replaces one endpoint with a different entity. Set `filterTrainingNegatives=true` to also exclude known training triples.
 
+Set `seed` to an integer to reproduce initialization, minibatch selection, and negative sampling for the same ordered inputs, settings, and runtime. Each training run resets the random sequence to that seed.
+
+Saved TransE models include the distance function and known training triples for filtered evaluation. TransE and TransR use FP32 for embedding storage, training, and prediction. The loader accepts only the current FP32 model format. Retrain and save any models previously stored in FP64.
+
 For validation and link prediction evaluation, prepare the model with the full entity and relation vocabulary and only the training triples. Triple lists passed to the Kotlin API use the order `head, tail, relation`.
 
 ```kotlin
@@ -55,15 +59,25 @@ model.run(validationTriples, patience = 10)
 val metrics = model.evaluate(testTriples, otherKnownTriples = validationTriples)
 ```
 
-Validation uses raw mean rank and restores the best checkpoint. Here, training stops after 10 epochs without improvement or at `nepoch`, whichever comes first. Evaluation reports mean rank and Hits@10 for head and tail prediction, with average ranks for ties. Filtered evaluation excludes other known positives from the training, validation, and test splits. Hits@10 is returned as a fraction.
+Validation uses raw mean rank and restores the best checkpoint. Here, training stops after 10 epochs without improvement or at `nepoch`, whichever comes first. Evaluation reports mean rank and Hits@10 for head and tail prediction. Ties contribute their average rank and the fraction of tied positions in the top 10. Filtered evaluation excludes other known positives from the training, validation, and test splits. Hits@10 is returned as a fraction.
+
+Both models use up to eight CPU workers for link prediction evaluation, including validation during training. Set `evaluationParallelism` between 1 and 8 in the properties file, or pass `parallelism` to `evaluate()` or the suspending `evaluateParallel()`. A value of 1 selects sequential evaluation. The workers share each relation's projection table and combine results in input order.
+
+The prediction APIs return `Float` scores and accept `Float` thresholds. Mean rank and Hits@10 are also returned as `Float`.
 
 ## TransR training and evaluation
 
 Pass `-e TransR` to use TransR. The `n` setting controls entity dimensions, and the optional `relationDimension` setting controls relation dimensions. It defaults to `n`. Training initializes the embeddings with TransE and uses an identity projection along the shared dimensions. When the relation dimension differs, the initial relation vectors are truncated or zero-padded.
 
-TransR shuffles and visits each training triple once per epoch. Set `batchSize` to control the number of triples per update in both TransR and its TransE warm start. TransR sums the gradients computed from the same parameters and applies them once per batch, including the final partial batch. If `batchSize` is omitted, TransR derives it from the training set size and `nbatches`.
+TransR shuffles and visits each training triple once per epoch. Set `batchSize` to control the number of triples per TransR update. TransR sums gradients computed from the same parameters and applies them once per batch, including the final partial batch. If `batchSize` is omitted, TransR derives it from the training set size and `nbatches`.
 
-Set `method=0` for uniform endpoint selection or `method=1` to use relation-specific Bernoulli probabilities. TransR uses L1 for training and prediction when `l1Flag=true`, and squared Euclidean distance when `l1Flag=false`. The CLI's `-s` and `-l` options save and restore the projection matrices along with the embeddings. TransR files saved by older versions need to be regenerated because they lack the matrices.
+The TransE warm start uses the standard TransE settings with its dimension set to TransR's `n`. Set `transEProperties` to use a separate TransE properties file with the same `n`. To reuse one initialization across experiments, set `transEVectors` to a saved TransE model or call `runFromTransE(pretrained)` from Kotlin. The file paths are relative to the TransR properties file. TransR matches saved vectors by entity and relation name.
+
+TransR passes its encoded training graph directly to its internal TransE warm start. Large TransR vector copies and identity projection allocations use up to eight workers. Set `initializationParallelism=1` to run those steps sequentially. With the same seed and input order, both settings produce the same initial model.
+
+Set `method=0` for uniform endpoint selection or `method=1` to use relation-specific Bernoulli probabilities. TransR uses L1 for training and prediction when `l1Flag=true`, and squared Euclidean distance when `l1Flag=false`. The CLI's `-s` and `-l` options save and restore the FP32 projection matrices along with the embeddings.
+
+After loading a TransR model, call `prepare()` with the training graph before starting a new training run. The entity and relation vocabularies supplied to `prepare()` must each contain unique names.
 
 The same validation and evaluation workflow is available through the Kotlin API.
 
@@ -73,7 +87,7 @@ model.run(validationTriples, patience = 10)
 val metrics = model.evaluate(testTriples, otherKnownTriples = validationTriples)
 ```
 
-Validation scores a constrained checkpoint without changing the parameters used for the next epoch. A relation's checkpoint projection is scaled only when at least one projected entity exceeds unit length.
+Before scoring a training batch, TransR checks the projection norm of each sampled head and tail under its relation. Validation scores a constrained checkpoint without changing the parameters used for the next epoch. A relation's checkpoint projection is scaled only when at least one projected entity exceeds unit length. During validation and test ranking, projected entities are reused across all queries for the same relation.
 
 ## System requirements
 

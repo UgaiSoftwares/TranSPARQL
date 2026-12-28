@@ -1,15 +1,24 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.nd4j.linalg.api.buffer.DataBuffer
 import org.nd4j.linalg.api.ndarray.INDArray
+import org.nd4j.linalg.api.ops.impl.accum.distances.EuclideanDistance
+import org.nd4j.linalg.api.ops.impl.accum.distances.ManhattanDistance
 import org.nd4j.linalg.factory.Nd4j
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import java.util.Properties
 import java.util.SplittableRandom
-import java.util.concurrent.ThreadLocalRandom
+import java.util.concurrent.Executors
+import kotlin.math.sqrt
 
 /**
  * Mutable training state and prediction vectors for one graph.
@@ -27,8 +36,8 @@ abstract class Embedding {
      */
     protected val n: Int
     protected val method: Int
-    protected val rate: Double
-    protected val margin: Double
+    protected val rate: Float
+    protected val margin: Float
 
     /**
      *  学習がヘッドのエンティティの数/nbatches 回動くので, エンティティの数が少ない場合は nbatches も小さくする
@@ -37,8 +46,8 @@ abstract class Embedding {
     protected val nepoch: Int
     protected var id2entity: MutableMap<Int, String> = mutableMapOf()
     protected var id2relation: MutableMap<Int, String> = mutableMapOf()
-    protected var relationVec: Array<DoubleArray> = arrayOf()
-    var entityVec: Array<DoubleArray> = arrayOf()
+    protected var relationVec: Array<FloatArray> = arrayOf()
+    var entityVec: Array<FloatArray> = arrayOf()
     protected var relationNum: Int = 0
     protected var entityNum: Int = 0
     protected val relation2id: MutableMap<String, Int> = mutableMapOf()
@@ -46,20 +55,27 @@ abstract class Embedding {
     protected val entity2num: MutableMap<Int, Int> = mutableMapOf()
 
     protected val ok: MutableSet<Triple<Int, Int, Int>> = mutableSetOf()
-    protected var res: Double = 0.0
+    protected var res: Float = 0f
     protected val fbH: MutableList<Int> = mutableListOf()
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
 
     @Volatile
     var entityNdMap0: Map<String, INDArray> = mapOf()
+        set(value) {
+            field = floatVectors(value)
+        }
 
     @Volatile
     var relationNdMap0: Map<String, INDArray> = mapOf()
+        set(value) {
+            field = floatVectors(value)
+        }
     private val srandom = SplittableRandom(System.currentTimeMillis())
 
     @Synchronized
     protected fun getEntityNdMap(): Map<String, INDArray> {
+        ensureFloatNd4j()
         if (entityNdMap0.isEmpty()) {
             entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
         }
@@ -68,6 +84,7 @@ abstract class Embedding {
 
     @Synchronized
     protected fun getRelationNdMap(): Map<String, INDArray> {
+        ensureFloatNd4j()
         if (relationNdMap0.isEmpty()) {
             relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
         }
@@ -75,16 +92,16 @@ abstract class Embedding {
     }
 
     protected class PredictionOptions(
-        val threshold: Double? = null,
+        val threshold: Float? = null,
         val checkActive: () -> Unit = {},
     )
 
     protected fun rankCandidates(
         candidates: Map<String, INDArray>,
         options: PredictionOptions,
-        score: (Map.Entry<String, INDArray>) -> Double,
-    ): Map<String, Double> {
-        val accepted = mutableListOf<Pair<String, Double>>()
+        score: (Map.Entry<String, INDArray>) -> Float,
+    ): Map<String, Float> {
+        val accepted = mutableListOf<Pair<String, Float>>()
         for (candidate in candidates.entries) {
             options.checkActive()
             val distance = score(candidate)
@@ -101,15 +118,92 @@ abstract class Embedding {
         return accepted.toMap()
     }
 
-    constructor() : this(ClassLoader.getSystemResource("params.properties").openStream())
+    companion object {
+        const val DEFAULT_EVALUATION_PARALLELISM = 8
 
-    constructor(fileName: String) : this(FileInputStream(fileName))
+        private val computeDispatcher by lazy {
+            // Synchronous callers may occupy Dispatchers.Default while waiting for evaluation.
+            Executors
+                .newFixedThreadPool(DEFAULT_EVALUATION_PARALLELISM) { task ->
+                    Thread(task, "transparql-worker").apply { isDaemon = true }
+                }.asCoroutineDispatcher()
+        }
 
-    private constructor(stream: InputStream) {
-        property.load(stream)
-        rate = property.getProperty("rate").toDouble()
+        // ND4J 0.9.1 allocates from a global dtype even when given a FloatArray.
+        internal fun ensureFloatNd4j() {
+            if (Nd4j.dataType() != DataBuffer.Type.FLOAT) Nd4j.setDataType(DataBuffer.Type.FLOAT)
+        }
+
+        private fun floatVectors(vectors: Map<String, INDArray>): Map<String, INDArray> {
+            if (vectors.isEmpty()) return vectors
+            ensureFloatNd4j()
+            if (vectors.values.all { it.data().dataType() == DataBuffer.Type.FLOAT }) return vectors
+            return vectors.mapValues { (_, vector) ->
+                if (vector.data().dataType() == DataBuffer.Type.FLOAT) {
+                    vector
+                } else {
+                    Nd4j.create(FloatArray(vector.length()) { vector.getFloat(it) }).reshape(*vector.shape())
+                }
+            }
+        }
+
+        internal fun readProperties(fileName: String? = null): Properties {
+            val input = if (fileName == null) ClassLoader.getSystemResource("params.properties").openStream() else FileInputStream(fileName)
+            return input.use { stream -> Properties().apply { load(stream) } }
+        }
+    }
+
+    protected val evaluationParallelism: Int
+        get() = property.getProperty("evaluationParallelism")?.toInt() ?: DEFAULT_EVALUATION_PARALLELISM
+
+    protected fun initializeIndices(
+        size: Int,
+        workPerIndex: Long,
+        initialize: (Int) -> Unit,
+    ) {
+        val parallelism = property.getProperty("initializationParallelism")?.toInt() ?: DEFAULT_EVALUATION_PARALLELISM
+        require(parallelism in 1..DEFAULT_EVALUATION_PARALLELISM) {
+            "Initialization parallelism must be between 1 and $DEFAULT_EVALUATION_PARALLELISM"
+        }
+        val workers = minOf(parallelism, size)
+        if (workers <= 1 || size * workPerIndex < 1_000_000) {
+            for (index in 0 until size) initialize(index)
+        } else {
+            runBlocking {
+                repeat(workers) { worker ->
+                    launch(computeDispatcher) {
+                        val start = (size.toLong() * worker / workers).toInt()
+                        val end = (size.toLong() * (worker + 1) / workers).toInt()
+                        for (index in start until end) initialize(index)
+                    }
+                }
+            }
+        }
+    }
+
+    protected fun nd4jDistance(
+        target: INDArray,
+        candidate: INDArray,
+        useL1: Boolean,
+    ): Float {
+        Nd4j.getCompressor().autoDecompress(target)
+        val operation = if (useL1) ManhattanDistance(target, candidate) else EuclideanDistance(target, candidate)
+        return Nd4j
+            .getExecutioner()
+            .execAndReturn(operation)
+            .finalResult
+            .toFloat()
+    }
+
+    constructor() : this(readProperties())
+
+    constructor(fileName: String) : this(readProperties(fileName))
+
+    protected constructor(settings: Properties) {
+        property.putAll(settings)
+        rate = property.getProperty("rate").toFloat()
         method = property.getProperty("method").toInt()
-        margin = property.getProperty("margin").toDouble()
+        margin = property.getProperty("margin").toFloat()
         n = property.getProperty("n").toInt()
         l1Flag = property.getProperty("l1Flag").toBoolean()
         nbatches = property.getProperty("nbatches").toInt()
@@ -130,7 +224,7 @@ abstract class Embedding {
     abstract fun predictRelation0(
         head: String,
         tail: String,
-    ): Map<String, Double>
+    ): Map<String, Float>
 
     /**
      * リレーションとテールからヘッドを予測するメソッド.
@@ -138,7 +232,7 @@ abstract class Embedding {
     abstract fun predictHead0(
         relation: String,
         tail: String,
-    ): Map<String, Double>
+    ): Map<String, Float>
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
@@ -146,24 +240,24 @@ abstract class Embedding {
     abstract fun predictTail0(
         head: String,
         relation: String,
-    ): Map<String, Double>
+    ): Map<String, Float>
 
     fun predict(
         head: String,
         relation: String,
         tail: String,
         location: String,
-        score: Double,
-    ): Map<String, Double> = predict(head, relation, tail, location, score) {}
+        score: Float,
+    ): Map<String, Float> = predict(head, relation, tail, location, score) {}
 
     internal fun predict(
         head: String,
         relation: String,
         tail: String,
         location: String,
-        score: Double,
+        score: Float,
         checkActive: () -> Unit,
-    ): Map<String, Double> {
+    ): Map<String, Float> {
         checkActive()
         val options = PredictionOptions(score, checkActive)
         return when (location) {
@@ -177,82 +271,54 @@ abstract class Embedding {
     fun predictTail(
         head: String,
         relation: String,
-        minScore: Double,
-    ): Map<String, Double> = scoreTail(head, relation, PredictionOptions(minScore))
+        minScore: Float,
+    ): Map<String, Float> = scoreTail(head, relation, PredictionOptions(minScore))
 
     protected open fun scoreHead(
         relation: String,
         tail: String,
         options: PredictionOptions,
-    ): Map<String, Double> = filterPredictions(predictHead0(relation, tail), options)
+    ): Map<String, Float> = filterPredictions(predictHead0(relation, tail), options)
 
     protected open fun scoreRelation(
         head: String,
         tail: String,
         options: PredictionOptions,
-    ): Map<String, Double> = filterPredictions(predictRelation0(head, tail), options)
+    ): Map<String, Float> = filterPredictions(predictRelation0(head, tail), options)
 
     protected open fun scoreTail(
         head: String,
         relation: String,
         options: PredictionOptions,
-    ): Map<String, Double> = filterPredictions(predictTail0(head, relation), options)
+    ): Map<String, Float> = filterPredictions(predictTail0(head, relation), options)
 
     private fun filterPredictions(
-        scores: Map<String, Double>,
+        scores: Map<String, Float>,
         options: PredictionOptions,
-    ): Map<String, Double> =
+    ): Map<String, Float> =
         scores.filterValues { distance ->
             options.checkActive()
             options.threshold == null || distance < options.threshold
         }
 
-    protected fun rand(
-        min: Double,
-        max: Double,
-    ): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
-
-    protected fun normal(
-        x: Double,
-        miu: Double,
-        sigma: Double,
-    ): Double = 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
-
-    protected fun randn(
-        miu: Double,
-        sigma: Double,
-        min: Double,
-        max: Double,
-    ): Double {
-        var x: Double
-        var y: Double
-        var dScope: Double
-        do {
-            x = rand(min, max)
-            y = normal(x, miu, sigma)
-            dScope = rand(0.0, normal(miu, miu, sigma))
-        } while (dScope > y)
-        return x
-    }
-
-    protected fun vecLen(a: DoubleArray): Double {
-        var ret = 0.0
+    protected fun vecLen(a: FloatArray): Float {
+        var ret = 0f
         a.forEach {
             ret += it * it
         }
-        return Math.sqrt(ret)
+        return sqrt(ret)
     }
 
-    protected fun norm(a: DoubleArray) {
+    protected fun norm(a: FloatArray) {
         val x = vecLen(a)
-        if (x > 1) {
+        if (x > 1f) {
             for (ii in a.indices) {
                 a[ii] /= x
             }
         }
     }
 
-    protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
+    protected fun randMax(x: Int): Int = srandom.nextInt(x)
 
     protected fun add(
         e1: Int,
@@ -265,9 +331,30 @@ abstract class Embedding {
         ok.add(Triple(e1, r, e2))
     }
 
+    /** Copies an already encoded training graph while preserving its vocabulary and example order. */
+    internal fun copyTrainingGraphTo(target: Embedding) {
+        require(target !== this)
+        target.entityNum = entityNum
+        target.relationNum = relationNum
+        target.id2entity = LinkedHashMap(id2entity)
+        target.id2relation = LinkedHashMap(id2relation)
+        target.entity2id.clear()
+        target.entity2id.putAll(entity2id)
+        target.relation2id.clear()
+        target.relation2id.putAll(relation2id)
+        target.fbH.clear()
+        target.fbH.addAll(fbH)
+        target.fbL.clear()
+        target.fbL.addAll(fbL)
+        target.fbR.clear()
+        target.fbR.addAll(fbR)
+        target.ok.clear()
+        target.ok.addAll(ok)
+    }
+
     data class RankingMetrics(
-        val meanRank: Double,
-        val hitsAt10: Double,
+        val meanRank: Float,
+        val hitsAt10: Float,
     )
 
     data class LinkPredictionMetrics(
@@ -278,48 +365,159 @@ abstract class Embedding {
     protected fun rankLinkPredictions(
         test: List<Triple<Int, Int, Int>>,
         known: Set<Triple<Int, Int, Int>>,
-        score: (head: Int, tail: Int, relation: Int) -> Double,
+        parallelism: Int = evaluationParallelism,
+        score: (head: Int, tail: Int, relation: Int) -> Float,
+    ): LinkPredictionMetrics =
+        rankLinkPredictionsByRelation(test, known, parallelism) { relation ->
+            { head, tail -> score(head, tail, relation) }
+        }
+
+    protected fun rankLinkPredictionsByRelation(
+        test: List<Triple<Int, Int, Int>>,
+        known: Set<Triple<Int, Int, Int>>,
+        parallelism: Int = evaluationParallelism,
+        scoreForRelation: (Int) -> (head: Int, tail: Int) -> Float,
+    ): LinkPredictionMetrics =
+        if (parallelism == 1) {
+            rankLinkPredictionsSequential(test, known, scoreForRelation)
+        } else {
+            runBlocking { rankLinkPredictionsParallel(test, known, parallelism, scoreForRelation) }
+        }
+
+    private fun rankLinkPredictionsSequential(
+        test: List<Triple<Int, Int, Int>>,
+        known: Set<Triple<Int, Int, Int>>,
+        scoreForRelation: (Int) -> (head: Int, tail: Int) -> Float,
     ): LinkPredictionMetrics {
-        var rawRankSum = 0.0
-        var filteredRankSum = 0.0
-        var rawHits = 0
-        var filteredHits = 0
-        for ((head, relation, tail) in test) {
-            val targetDistance = score(head, tail, relation)
-            for (predictHead in listOf(true, false)) {
-                var rawRank = 1.0
-                var filteredRank = 1.0
-                for (entity in 0 until entityNum) {
-                    val candidateHead = if (predictHead) entity else head
-                    val candidateTail = if (predictHead) tail else entity
-                    if (candidateHead == head && candidateTail == tail) continue
-                    val distance = score(candidateHead, candidateTail, relation)
-                    // Average the tied positions so ranks do not depend on entity ordering.
-                    val rankIncrement =
-                        when {
-                            distance < targetDistance -> 1.0
-                            distance == targetDistance -> 0.5
-                            else -> continue
-                        }
-                    rawRank += rankIncrement
-                    if (Triple(candidateHead, relation, candidateTail) !in known) {
-                        filteredRank += rankIncrement
-                    }
-                }
-                rawRankSum += rawRank
-                filteredRankSum += filteredRank
-                if (rawRank <= 10.0) rawHits++
-                if (filteredRank <= 10.0) filteredHits++
+        val totals = LinkPredictionTotals()
+        for ((relation, triples) in test.groupBy { it.second }) {
+            val score = scoreForRelation(relation)
+            val counts = IntArray(8)
+            for (triple in triples) {
+                collectRankCounts(triple, known, score, counts, 0)
+                totals.add(counts, 0)
             }
         }
-        val count = 2.0 * test.size
-        return LinkPredictionMetrics(
-            RankingMetrics(rawRankSum / count, rawHits / count),
-            RankingMetrics(filteredRankSum / count, filteredHits / count),
-        )
+        return totals.average(test.size)
     }
 
-    internal fun copyRelationVectors(): Array<DoubleArray> = Array(relationVec.size) { relationVec[it].copyOf() }
+    protected suspend fun rankLinkPredictionsParallel(
+        test: List<Triple<Int, Int, Int>>,
+        known: Set<Triple<Int, Int, Int>>,
+        parallelism: Int,
+        scoreForRelation: (Int) -> (head: Int, tail: Int) -> Float,
+    ): LinkPredictionMetrics {
+        require(parallelism in 1..DEFAULT_EVALUATION_PARALLELISM) {
+            "Evaluation parallelism must be between 1 and $DEFAULT_EVALUATION_PARALLELISM"
+        }
+        return withContext(computeDispatcher) {
+            val totals = LinkPredictionTotals()
+            for ((relation, triples) in test.groupBy { it.second }) {
+                ensureActive()
+                // Build one relation's projection table and share it read-only across workers.
+                val score = scoreForRelation(relation)
+                val counts = IntArray(triples.size * 8)
+                val workers = minOf(parallelism, triples.size)
+                coroutineScope {
+                    repeat(workers) { worker ->
+                        launch {
+                            val start = (triples.size.toLong() * worker / workers).toInt()
+                            val end = (triples.size.toLong() * (worker + 1) / workers).toInt()
+                            for (index in start until end) {
+                                ensureActive()
+                                collectRankCounts(triples[index], known, score, counts, index * 8) { ensureActive() }
+                            }
+                        }
+                    }
+                }
+                // Use the sequential accumulation order even when workers finish out of order.
+                for (index in triples.indices) totals.add(counts, index * 8)
+            }
+            totals.average(test.size)
+        }
+    }
+
+    private fun collectRankCounts(
+        triple: Triple<Int, Int, Int>,
+        known: Set<Triple<Int, Int, Int>>,
+        score: (head: Int, tail: Int) -> Float,
+        counts: IntArray,
+        offset: Int,
+        checkActive: (() -> Unit)? = null,
+    ) {
+        val (head, relation, tail) = triple
+        val targetDistance = score(head, tail)
+        for (side in 0..1) {
+            val predictHead = side == 0
+            var better = 0
+            var tied = 0
+            var filteredBetter = 0
+            var filteredTied = 0
+            for (entity in 0 until entityNum) {
+                if (checkActive != null && (entity and 1023) == 0) checkActive()
+                val candidateHead = if (predictHead) entity else head
+                val candidateTail = if (predictHead) tail else entity
+                if (candidateHead == head && candidateTail == tail) continue
+                val distance = score(candidateHead, candidateTail)
+                if (distance < targetDistance) {
+                    better++
+                    if (Triple(candidateHead, relation, candidateTail) !in known) filteredBetter++
+                } else if (distance == targetDistance) {
+                    tied++
+                    if (Triple(candidateHead, relation, candidateTail) !in known) filteredTied++
+                }
+            }
+            val index = offset + side * 4
+            counts[index] = better
+            counts[index + 1] = tied
+            counts[index + 2] = filteredBetter
+            counts[index + 3] = filteredTied
+        }
+    }
+
+    private class LinkPredictionTotals {
+        private val raw = RankTotals()
+        private val filtered = RankTotals()
+
+        fun add(
+            counts: IntArray,
+            offset: Int,
+        ) {
+            for (side in 0..1) {
+                val index = offset + side * 4
+                raw.add(counts[index], counts[index + 1])
+                filtered.add(counts[index + 2], counts[index + 3])
+            }
+        }
+
+        fun average(tripleCount: Int): LinkPredictionMetrics {
+            val count = 2L * tripleCount
+            return LinkPredictionMetrics(raw.average(count), filtered.average(count))
+        }
+    }
+
+    private class RankTotals {
+        private var doubledRanks = 0L
+        private var hits = 0f
+        private var compensation = 0f
+
+        fun add(
+            better: Int,
+            otherTied: Int,
+        ) {
+            doubledRanks += 2L + better * 2L + otherTied
+            // Compensated FP32 summation avoids losing fractional hits over large evaluation sets.
+            val hit = ((10f - better) / (1f + otherTied)).coerceIn(0f, 1f)
+            val adjusted = hit - compensation
+            val next = hits + adjusted
+            compensation = (next - hits) - adjusted
+            hits = next
+        }
+
+        fun average(count: Long): RankingMetrics = RankingMetrics(doubledRanks.toFloat() / (2f * count), hits / count)
+    }
+
+    protected fun copyRelationVectors(): Array<FloatArray> = Array(relationVec.size) { relationVec[it].copyOf() }
 
     fun saveVectors(fileName: String) {
         ObjectOutputStream(FileOutputStream(fileName)).use { output ->
@@ -334,8 +532,8 @@ abstract class Embedding {
     @Suppress("UNCHECKED_CAST")
     fun loadVectors(fileName: String) {
         ObjectInputStream(FileInputStream(fileName)).use { input ->
-            val entities = input.readObject() as Array<DoubleArray>
-            val relations = input.readObject() as Array<DoubleArray>
+            val entities = asFloatVectors(input.readObject())
+            val relations = asFloatVectors(input.readObject())
             val entityNames = input.readObject() as MutableMap<Int, String>
             val relationNames = input.readObject() as MutableMap<Int, String>
             readExtraVectors(input, entities, relations)
@@ -354,11 +552,18 @@ abstract class Embedding {
         }
     }
 
+    protected fun asFloatVectors(stored: Any): Array<FloatArray> {
+        require(stored is Array<*> && stored.javaClass.componentType == FloatArray::class.java) {
+            "Only FP32 vector files are supported. Retrain and save the model in FP32."
+        }
+        return Array(stored.size) { index -> stored[index] as FloatArray }
+    }
+
     protected open fun writeExtraVectors(output: ObjectOutputStream) = Unit
 
     protected open fun readExtraVectors(
         input: ObjectInputStream,
-        entities: Array<DoubleArray>,
-        relations: Array<DoubleArray>,
+        entities: Array<FloatArray>,
+        relations: Array<FloatArray>,
     ) = Unit
 }

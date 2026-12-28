@@ -25,6 +25,7 @@ class ReadVector(
     val relationMap: MutableMap<String, INDArray> = mutableMapOf()
 
     init {
+        Embedding.ensureFloatNd4j()
 
         logger.info { "--- Read line by line ---" }
 
@@ -43,9 +44,9 @@ class ReadVector(
         while (record != null) {
             val row = record
             logger.debug { row[0] + " | " + row[1] + " | " + row[2] }
-            val vec0 = DoubleArray(row.size - 1)
+            val vec0 = FloatArray(row.size - 1)
             for (i in 1 until row.size) {
-                vec0[i - 1] = row[i].toDouble()
+                vec0[i - 1] = row[i].toFloat()
             }
             entityMap[row[0]] = Nd4j.create(vec0)
             record = csvReader.readNext()
@@ -63,9 +64,9 @@ class ReadVector(
         while (record != null) {
             val row = record
             logger.debug { row[0] + " | " + row[1] + " | " + row[2] }
-            val vec0 = DoubleArray(row.size - 1)
+            val vec0 = FloatArray(row.size - 1)
             for (i in 1 until row.size) {
-                vec0[i - 1] = row[i].toDouble()
+                vec0[i - 1] = row[i].toFloat()
             }
             relationMap[row[0]] = Nd4j.create(vec0)
             record = csvReader.readNext()

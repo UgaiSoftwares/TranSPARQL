@@ -20,7 +20,7 @@ class LoadExp(
     private var head: String? = null
     private var relation: String? = null
     private var tail: String? = null
-    private var maxScore: Double? = null
+    private var maxScore: Float? = null
     private var varLocation = "head"
 
     init {
@@ -39,7 +39,7 @@ class LoadExp(
                 if (isVar(record[0])) {
                     val variable = parseVar(record[0])
                     head = variable.first
-                    maxScore = variable.second.toDouble()
+                    maxScore = variable.second.toFloat()
                     varLocation = "head"
                     relation = record[1]
                     tail = record[2]
@@ -47,7 +47,7 @@ class LoadExp(
                 if (isVar(record[1])) {
                     val variable = parseVar(record[1])
                     relation = variable.first
-                    maxScore = variable.second.toDouble()
+                    maxScore = variable.second.toFloat()
                     varLocation = "relation"
                     head = record[0]
                     tail = record[2]
@@ -55,7 +55,7 @@ class LoadExp(
                 if (isVar(record[2])) {
                     val variable = parseVar(record[2])
                     tail = variable.first
-                    maxScore = variable.second.toDouble()
+                    maxScore = variable.second.toFloat()
                     varLocation = "tail"
                     head = record[0]
                     relation = record[1]
@@ -88,7 +88,7 @@ class LoadExp(
     /**
      * スコアを得る.
      */
-    fun getMaxScore(): Double? = maxScore
+    fun getMaxScore(): Float? = maxScore
 
     fun getTail(): String? = tail
 

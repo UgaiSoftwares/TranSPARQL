@@ -3,48 +3,55 @@ package com.fujitsu.labs.transe
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
-import org.nd4j.linalg.ops.transforms.Transforms
 import java.io.EOFException
+import java.io.File
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import java.util.Properties
+import java.util.concurrent.ThreadLocalRandom
 import kotlin.math.sqrt
 
 /**
  * TransRを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
-class TransR : Embedding {
+class TransR private constructor(
+    settings: Properties,
+    private val configDirectory: File,
+) : Embedding(settings) {
     private val logger = KotlinLogging.logger {}
+
+    private data class TrainingPair(
+        val head: Int,
+        val tail: Int,
+        val relation: Int,
+        val negativeHead: Int,
+        val negativeTail: Int,
+    )
 
     private class RelationGradient(
         n: Int,
         m: Int,
     ) {
-        val vector = DoubleArray(m)
-        val projection = Array(n) { DoubleArray(m) }
-        val entities = mutableSetOf<Int>()
+        val vector = FloatArray(m)
+        val projection = Array(n) { FloatArray(m) }
     }
 
-    private var a: Array<Array<DoubleArray>> = emptyArray()
-    private val m: Int
-    private val createTransE: () -> TransE
+    private var a: Array<Array<FloatArray>> = emptyArray()
+    private val m = property.getProperty("relationDimension")?.toInt() ?: n
     private var useL1 = l1Flag
-    private var tailReplacementProbability: DoubleArray = doubleArrayOf()
+    private var preparedForTraining = false
+    private var tailReplacementProbability: FloatArray = floatArrayOf()
 
-    constructor(fileName: String) : super(fileName) {
-        m = property.getProperty("relationDimension")?.toInt() ?: n
-        createTransE = { TransE(fileName) }
-    }
+    constructor(fileName: String) : this(Embedding.readProperties(fileName), File(fileName).absoluteFile.parentFile)
 
-    constructor() : super() {
-        m = property.getProperty("relationDimension")?.toInt() ?: n
-        createTransE = { TransE() }
-    }
+    constructor() : this(Embedding.readProperties(), File(".").absoluteFile)
 
     private var relationMatrixMap: Map<String, INDArray> = mapOf()
 
     @Synchronized
     fun getRelationMatrixMap(): Map<String, INDArray> {
+        ensureFloatNd4j()
         if (relationMatrixMap.isEmpty()) {
             relationMatrixMap = id2relation.asIterable().associate { it.value to Nd4j.create(a[it.key]) }.toMap()
         }
@@ -57,13 +64,13 @@ class TransR : Embedding {
     override fun predictTail0(
         head: String,
         relation: String,
-    ): Map<String, Double> = scoreTail(head, relation, PredictionOptions())
+    ): Map<String, Float> = scoreTail(head, relation, PredictionOptions())
 
     override fun scoreTail(
         head: String,
         relation: String,
         options: PredictionOptions,
-    ): Map<String, Double> {
+    ): Map<String, Float> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val erMatrix = getRelationMatrixMap()
@@ -82,13 +89,13 @@ class TransR : Embedding {
     override fun predictRelation0(
         head: String,
         tail: String,
-    ): Map<String, Double> = scoreRelation(head, tail, PredictionOptions())
+    ): Map<String, Float> = scoreRelation(head, tail, PredictionOptions())
 
     override fun scoreRelation(
         head: String,
         tail: String,
         options: PredictionOptions,
-    ): Map<String, Double> {
+    ): Map<String, Float> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val erMatrix = getRelationMatrixMap()
@@ -107,13 +114,13 @@ class TransR : Embedding {
     override fun predictHead0(
         relation: String,
         tail: String,
-    ): Map<String, Double> = scoreHead(relation, tail, PredictionOptions())
+    ): Map<String, Float> = scoreHead(relation, tail, PredictionOptions())
 
     override fun scoreHead(
         relation: String,
         tail: String,
         options: PredictionOptions,
-    ): Map<String, Double> {
+    ): Map<String, Float> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val erMatrix = getRelationMatrixMap()
@@ -128,12 +135,10 @@ class TransR : Embedding {
     private fun predictionDistance(
         target: INDArray,
         candidate: INDArray,
-    ): Double =
-        if (useL1) {
-            Transforms.manhattanDistance(target, candidate)
-        } else {
-            sqr(Transforms.euclideanDistance(target, candidate))
-        }
+    ): Float {
+        val distance = nd4jDistance(target, candidate, useL1)
+        return if (useL1) distance else sqr(distance)
+    }
 
     override fun prepare(
         entities: List<String>,
@@ -142,10 +147,12 @@ class TransR : Embedding {
     ): TransR {
         val entityIds = entities.withIndex().associate { (id, name) -> name to id }
         val relationIds = relations.withIndex().associate { (id, name) -> name to id }
-        val encoded =
-            triples.distinct().map { (head, tail, relation) ->
-                Triple(entityIds.getValue(head), relationIds.getValue(relation), entityIds.getValue(tail))
-            }
+        require(entityIds.size == entities.size) { "Entity names must be unique" }
+        require(relationIds.size == relations.size) { "Relation names must be unique" }
+        val encoded = linkedSetOf<Triple<Int, Int, Int>>()
+        for ((head, tail, relation) in triples) {
+            encoded.add(Triple(entityIds.getValue(head), relationIds.getValue(relation), entityIds.getValue(tail)))
+        }
         entityNum = entities.size
         relationNum = relations.size
         entity2id.clear()
@@ -163,18 +170,23 @@ class TransR : Embedding {
         a = emptyArray()
         invalidatePredictionCaches()
 
-        val heads = Array(relationNum) { mutableSetOf<Int>() }
-        val tails = Array(relationNum) { mutableSetOf<Int>() }
+        val heads = if (method == 0) null else Array(relationNum) { mutableSetOf<Int>() }
+        val tails = if (method == 0) null else Array(relationNum) { mutableSetOf<Int>() }
         for ((head, relation, tail) in encoded) {
-            add(head, tail, relation)
-            heads[relation].add(head)
-            tails[relation].add(tail)
+            fbH.add(head)
+            fbL.add(tail)
+            fbR.add(relation)
+            heads?.get(relation)?.add(head)
+            tails?.get(relation)?.add(tail)
         }
+        ok.addAll(encoded)
         tailReplacementProbability =
-            DoubleArray(relationNum) {
-                val count = heads[it].size.toDouble() + tails[it].size
-                if (method == 0 || count == 0.0) 0.5 else heads[it].size / count
+            FloatArray(relationNum) {
+                val headCount = heads?.get(it)?.size ?: 0
+                val count = headCount.toFloat() + (tails?.get(it)?.size ?: 0)
+                if (count == 0f) 0.5f else headCount / count
             }
+        preparedForTraining = true
         return this
     }
 
@@ -182,20 +194,23 @@ class TransR : Embedding {
         head: Int,
         tail: Int,
         relation: Int,
-        matrix: Array<DoubleArray> = a[relation],
-    ): DoubleArray =
-        DoubleArray(relationVec[relation].size) { column ->
-            var projectedHead = 0.0
-            var projectedTail = 0.0
+    ): FloatArray =
+        FloatArray(relationVec[relation].size) { column ->
+            var projectedHead = 0f
+            var projectedTail = 0f
             for (row in entityVec[head].indices) {
-                val projection = matrix[row][column]
+                val projection = a[relation][row][column]
                 projectedHead += projection * entityVec[head][row]
                 projectedTail += projection * entityVec[tail][row]
             }
             projectedTail - projectedHead - relationVec[relation][column]
         }
 
-    private fun distance(residuals: DoubleArray): Double = residuals.sumOf { if (useL1) Math.abs(it) else sqr(it) }
+    private fun distance(residuals: FloatArray): Float {
+        var sum = 0f
+        for (residual in residuals) sum += if (useL1) Math.abs(residual) else sqr(residual)
+        return sum
+    }
 
     override fun run() = run(emptyList())
 
@@ -207,48 +222,116 @@ class TransR : Embedding {
         validationTriples: List<Triple<String, String, String>>,
         patience: Int = maxOf(1, nepoch),
     ) {
-        require(n > 0 && m > 0) { "Embedding dimensions must be positive" }
-        require(patience > 0) { "patience must be positive" }
-        val validation = validationTriples.map(::encodeTriple)
-        val triples = fbH.indices.map { Triple(id2entity.getValue(fbH[it]), id2entity.getValue(fbL[it]), id2relation.getValue(fbR[it])) }
-        val warmStart = createTransE().prepare(id2entity.values.toList(), id2relation.values.toList(), triples)
-        warmStart.run()
-        train(warmStart.entityVec, warmStart.copyRelationVectors(), validation, patience)
+        val validation = validateTrainingRequest(validationTriples, patience)
+        val checkpoint = resolveConfigPath("transEVectors")
+        val pretrainingConfig = resolveConfigPath("transEProperties")
+        require(checkpoint == null || pretrainingConfig == null) { "Set either transEVectors or transEProperties" }
+
+        val pretrained =
+            if (checkpoint != null) {
+                TransE().apply { loadVectors(checkpoint.path) }
+            } else {
+                val settings = Embedding.readProperties(pretrainingConfig?.path)
+                if (pretrainingConfig == null) settings.setProperty("n", n.toString())
+                require(settings.getProperty("n")?.toInt() == n) { "TransE n must equal TransR n ($n)" }
+                TransE(settings).prepareFromEncodedGraph(this).apply { run() }
+            }
+        trainFromTransE(pretrained, validation, patience)
     }
 
+    /** Reuses trained TransE vectors without modifying the source model. Vectors are matched by name. */
+    fun runFromTransE(
+        pretrained: TransE,
+        validationTriples: List<Triple<String, String, String>> = emptyList(),
+        patience: Int = maxOf(1, nepoch),
+    ) {
+        val validation = validateTrainingRequest(validationTriples, patience)
+        trainFromTransE(pretrained, validation, patience)
+    }
+
+    private fun validateTrainingRequest(
+        validationTriples: List<Triple<String, String, String>>,
+        patience: Int,
+    ): List<Triple<Int, Int, Int>> {
+        check(preparedForTraining) { "Call prepare() with training triples before training TransR" }
+        require(n > 0 && m > 0) { "Embedding dimensions must be positive" }
+        require(patience > 0) { "patience must be positive" }
+        return validationTriples.map(::encodeTriple)
+    }
+
+    private fun trainFromTransE(
+        pretrained: TransE,
+        validation: List<Triple<Int, Int, Int>>,
+        patience: Int,
+    ) {
+        val (entities, relations) = pretrained.initialVectorsFor(id2entity.values.toList(), id2relation.values.toList(), n)
+        train(entities, relations, validation, patience)
+    }
+
+    private fun resolveConfigPath(key: String): File? = property.getProperty(key)?.let { configDirectory.resolve(it) }
+
     internal fun train(
-        initialEntities: Array<DoubleArray>,
-        initialRelations: Array<DoubleArray>,
+        initialEntities: Array<FloatArray>,
+        initialRelations: Array<FloatArray>,
         validation: List<Triple<Int, Int, Int>> = emptyList(),
         patience: Int = maxOf(1, nepoch),
     ) {
+        check(preparedForTraining) { "Call prepare() with training triples before training TransR" }
         val examples = fbH.indices.toMutableList()
         val configuredBatchSize = property.getProperty("batchSize")?.toInt()
         require(configuredBatchSize == null || configuredBatchSize > 0) { "batchSize must be positive" }
         require(configuredBatchSize != null || nbatches > 0) { "nbatches must be positive" }
         val batchSize = configuredBatchSize ?: if (examples.isEmpty()) 1 else (examples.size - 1) / nbatches + 1
         useL1 = l1Flag
-        entityVec = Array(entityNum) { initialEntities[it].copyOf(n).also(::norm) }
+        val emptyVector = FloatArray(0)
+        val entities = Array(entityNum) { emptyVector }
+        initializeIndices(entityNum, n.toLong()) { index ->
+            entities[index] = initialEntities[index].copyOf(n).also(::norm)
+        }
+        val emptyMatrix = emptyArray<FloatArray>()
+        val projections = Array(relationNum) { emptyMatrix }
+        initializeIndices(relationNum, n.toLong() * m) { relation ->
+            projections[relation] =
+                Array(n) { row ->
+                    FloatArray(m).also { if (row < m) it[row] = 1f }
+                }
+        }
+        entityVec = entities
         relationVec = Array(relationNum) { initialRelations[it].copyOf(m).also(::norm) }
-        a = Array(relationNum) { Array(n) { row -> DoubleArray(m) { column -> if (row == column) 1.0 else 0.0 } } }
+        a = projections
         invalidatePredictionCaches()
-        var bestRank = Double.POSITIVE_INFINITY
+        var bestRank = Float.POSITIVE_INFINITY
         var bestEpoch = 0
-        var bestEntities: Array<DoubleArray>? = null
-        var bestRelations: Array<DoubleArray>? = null
-        var bestProjections: Array<Array<DoubleArray>>? = null
+        var bestEntities: Array<FloatArray>? = null
+        var bestRelations: Array<FloatArray>? = null
+        var bestProjections: Array<Array<FloatArray>>? = null
 
         for (epoch in 1..nepoch) {
-            res = 0.0
+            res = 0f
             examples.shuffle()
             for (batch in examples.asSequence().chunked(batchSize)) {
-                val entityGradients = mutableMapOf<Int, DoubleArray>()
+                val entitiesByRelation = mutableMapOf<Int, MutableSet<Int>>()
+                val pairs =
+                    batch.mapNotNull { index ->
+                        val head = fbH[index]
+                        val tail = fbL[index]
+                        val relation = fbR[index]
+                        val (negativeHead, negativeTail) = sampleNegative(head, tail, relation) ?: return@mapNotNull null
+                        val entities = entitiesByRelation.getOrPut(relation) { mutableSetOf() }
+                        entities.add(head)
+                        entities.add(tail)
+                        entities.add(negativeHead)
+                        entities.add(negativeTail)
+                        TrainingPair(head, tail, relation, negativeHead, negativeTail)
+                    }
+                // An entity updated under a different relation can invalidate this relation's projection.
+                for ((relation, entities) in entitiesByRelation) {
+                    constrainBatchProjection(relation, entities)
+                }
+
+                val entityGradients = mutableMapOf<Int, FloatArray>()
                 val relationGradients = mutableMapOf<Int, RelationGradient>()
-                for (index in batch) {
-                    val head = fbH[index]
-                    val tail = fbL[index]
-                    val relation = fbR[index]
-                    val (negativeHead, negativeTail) = sampleNegative(head, tail, relation) ?: continue
+                for ((head, tail, relation, negativeHead, negativeTail) in pairs) {
                     accumulateGradients(head, tail, relation, negativeHead, negativeTail, entityGradients, relationGradients)
                 }
                 for ((id, gradient) in entityGradients) {
@@ -264,12 +347,9 @@ class TransR : Embedding {
                     for (row in matrix.indices) {
                         for (column in vector.indices) matrix[row][column] += gradient.projection[row][column]
                     }
-                    val divisor = projectionDivisor(matrix, gradient.entities.asSequence().map { entityVec[it] })
-                    if (divisor > 1.0) {
-                        for (row in matrix) {
-                            for (column in row.indices) row[column] /= divisor
-                        }
-                    }
+                }
+                for ((relation, entities) in entitiesByRelation) {
+                    constrainBatchProjection(relation, entities)
                 }
             }
             logger.info { "epoch:$epoch $res" }
@@ -277,10 +357,7 @@ class TransR : Embedding {
             if (validation.isNotEmpty()) {
                 // Validate the constrained parameters that would be exported without modifying training state.
                 val checkpoint = constrainedProjections()
-                val meanRank =
-                    rankLinkPredictions(validation, emptySet()) { head, tail, relation ->
-                        distance(residuals(head, tail, relation, checkpoint[relation]))
-                    }.raw.meanRank
+                val meanRank = evaluateRanks(validation, emptySet(), checkpoint).raw.meanRank
                 logger.info { "validation mean rank: $meanRank" }
                 if (meanRank < bestRank) {
                     bestRank = meanRank
@@ -306,7 +383,7 @@ class TransR : Embedding {
         tail: Int,
         relation: Int,
     ): Pair<Int, Int>? {
-        val replaceTail = rand(0.0, 1.0) < tailReplacementProbability[relation]
+        val replaceTail = ThreadLocalRandom.current().nextFloat() < tailReplacementProbability[relation]
         return sampleEndpoint(head, tail, relation, replaceTail)
             ?: sampleEndpoint(head, tail, relation, !replaceTail)
     }
@@ -340,28 +417,78 @@ class TransR : Embedding {
         return Triple(entity2id.getValue(head), relation2id.getValue(relation), entity2id.getValue(tail))
     }
 
-    private fun scoreTriple(
-        head: Int,
-        tail: Int,
+    private fun evaluateRanks(
+        test: List<Triple<Int, Int, Int>>,
+        known: Set<Triple<Int, Int, Int>>,
+        projections: Array<Array<FloatArray>>,
+        parallelism: Int = evaluationParallelism,
+    ): LinkPredictionMetrics =
+        rankLinkPredictionsByRelation(test, known, parallelism) { relation ->
+            projectedScorer(relation, projections[relation])
+        }
+
+    private fun projectedScorer(
         relation: Int,
-    ): Double = distance(residuals(head, tail, relation))
+        matrix: Array<FloatArray>,
+    ): (head: Int, tail: Int) -> Float {
+        val relationVector = relationVec[relation]
+        val projected =
+            Array(entityNum) { entity ->
+                val vector = entityVec[entity]
+                FloatArray(relationVector.size) { column ->
+                    var sum = 0f
+                    for (row in vector.indices) sum += vector[row] * matrix[row][column]
+                    sum
+                }
+            }
+        return { head, tail ->
+            var sum = 0f
+            for (column in relationVector.indices) {
+                val residual = projected[tail][column] - projected[head][column] - relationVector[column]
+                sum += if (useL1) Math.abs(residual) else sqr(residual)
+            }
+            sum
+        }
+    }
 
     /** Evaluates head and tail predictions. Supply validation triples as additional known positives. */
+    @JvmOverloads
     fun evaluate(
         testTriples: List<Triple<String, String, String>>,
         otherKnownTriples: List<Triple<String, String, String>> = emptyList(),
+        parallelism: Int = evaluationParallelism,
     ): LinkPredictionMetrics {
+        val (test, known) = evaluationInput(testTriples, otherKnownTriples)
+        return evaluateRanks(test, known, a, parallelism)
+    }
+
+    /** Evaluates the same ranks as [evaluate], sharing each relation's projection table among workers. */
+    suspend fun evaluateParallel(
+        testTriples: List<Triple<String, String, String>>,
+        otherKnownTriples: List<Triple<String, String, String>> = emptyList(),
+        parallelism: Int = evaluationParallelism,
+    ): LinkPredictionMetrics {
+        val (test, known) = evaluationInput(testTriples, otherKnownTriples)
+        return rankLinkPredictionsParallel(test, known, parallelism) { relation ->
+            projectedScorer(relation, a[relation])
+        }
+    }
+
+    private fun evaluationInput(
+        testTriples: List<Triple<String, String, String>>,
+        otherKnownTriples: List<Triple<String, String, String>>,
+    ): Pair<List<Triple<Int, Int, Int>>, Set<Triple<Int, Int, Int>>> {
         require(testTriples.isNotEmpty()) { "At least one test triple is required" }
         require(a.isNotEmpty()) { "Train or load a TransR model before evaluation" }
         val test = testTriples.map(::encodeTriple)
         val known = ok.toMutableSet()
         known.addAll(test)
         known.addAll(otherKnownTriples.map(::encodeTriple))
-        return rankLinkPredictions(test, known, ::scoreTriple)
+        return test to known
     }
 
     override fun writeExtraVectors(output: ObjectOutputStream) {
-        output.writeUTF("TranSPARQL-TransR-1")
+        output.writeUTF("TranSPARQL-TransR-2")
         output.writeObject(a)
         output.writeBoolean(useL1)
         output.writeInt(ok.size)
@@ -372,11 +499,10 @@ class TransR : Embedding {
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
     override fun readExtraVectors(
         input: ObjectInputStream,
-        entities: Array<DoubleArray>,
-        relations: Array<DoubleArray>,
+        entities: Array<FloatArray>,
+        relations: Array<FloatArray>,
     ) {
         val format =
             try {
@@ -384,8 +510,13 @@ class TransR : Embedding {
             } catch (error: EOFException) {
                 throw IllegalArgumentException("Saved TransR model has no projection matrices. Retrain and save it again.", error)
             }
-        require(format == "TranSPARQL-TransR-1") { "Unsupported TransR vector format" }
-        val projections = input.readObject() as Array<Array<DoubleArray>>
+        require(format == "TranSPARQL-TransR-2") { "Unsupported TransR vector format" }
+        val storedProjections = input.readObject()
+        require(storedProjections is Array<*>) { "Expected saved TransR projection matrices" }
+        val projections =
+            Array(storedProjections.size) { relation ->
+                asFloatVectors(requireNotNull(storedProjections[relation]))
+            }
         val savedL1 = input.readBoolean()
         val entityDimension = entities.firstOrNull()?.size ?: n
         require(
@@ -396,6 +527,11 @@ class TransR : Embedding {
                 },
         ) { "Invalid TransR projection dimensions" }
         val known = List(input.readInt()) { Triple(input.readInt(), input.readInt(), input.readInt()) }
+        preparedForTraining = false
+        fbH.clear()
+        fbL.clear()
+        fbR.clear()
+        tailReplacementProbability = floatArrayOf()
         a = projections
         useL1 = savedL1
         ok.clear()
@@ -415,35 +551,31 @@ class TransR : Embedding {
         relation: Int,
         negativeHead: Int,
         negativeTail: Int,
-        entityGradients: MutableMap<Int, DoubleArray>,
+        entityGradients: MutableMap<Int, FloatArray>,
         relationGradients: MutableMap<Int, RelationGradient>,
     ) {
         val positive = residuals(head, tail, relation)
         val negative = residuals(negativeHead, negativeTail, relation)
         val loss = margin + distance(positive) - distance(negative)
-        if (loss <= 0.0) return
+        if (loss <= 0f) return
         res += loss
 
         for (column in 0 until m) {
-            positive[column] = rate * if (l1Flag) Math.signum(positive[column]) else 2.0 * positive[column]
-            negative[column] = rate * if (l1Flag) Math.signum(negative[column]) else 2.0 * negative[column]
+            positive[column] = rate * if (l1Flag) Math.signum(positive[column]) else 2f * positive[column]
+            negative[column] = rate * if (l1Flag) Math.signum(negative[column]) else 2f * negative[column]
         }
 
         val relationGradient = relationGradients.getOrPut(relation) { RelationGradient(n, m) }
-        val headGradient = entityGradients.getOrPut(head) { DoubleArray(n) }
-        val tailGradient = entityGradients.getOrPut(tail) { DoubleArray(n) }
-        val negativeHeadGradient = entityGradients.getOrPut(negativeHead) { DoubleArray(n) }
-        val negativeTailGradient = entityGradients.getOrPut(negativeTail) { DoubleArray(n) }
-        relationGradient.entities.add(head)
-        relationGradient.entities.add(tail)
-        relationGradient.entities.add(negativeHead)
-        relationGradient.entities.add(negativeTail)
+        val headGradient = entityGradients.getOrPut(head) { FloatArray(n) }
+        val tailGradient = entityGradients.getOrPut(tail) { FloatArray(n) }
+        val negativeHeadGradient = entityGradients.getOrPut(negativeHead) { FloatArray(n) }
+        val negativeTailGradient = entityGradients.getOrPut(negativeTail) { FloatArray(n) }
 
         for (row in 0 until n) {
             val positiveDifference = entityVec[head][row] - entityVec[tail][row]
             val negativeDifference = entityVec[negativeHead][row] - entityVec[negativeTail][row]
-            var positiveUpdate = 0.0
-            var negativeUpdate = 0.0
+            var positiveUpdate = 0f
+            var negativeUpdate = 0f
             for (column in 0 until m) {
                 val projection = a[relation][row][column]
                 positiveUpdate += positive[column] * projection
@@ -465,32 +597,45 @@ class TransR : Embedding {
         }
     }
 
-    private fun constrainedProjections(): Array<Array<DoubleArray>> =
+    private fun constrainBatchProjection(
+        relation: Int,
+        entities: Set<Int>,
+    ) {
+        val matrix = a[relation]
+        val divisor = projectionDivisor(matrix, entities.asSequence().map { entityVec[it] })
+        if (divisor > 1f) {
+            for (row in matrix) {
+                for (column in row.indices) row[column] /= divisor
+            }
+        }
+    }
+
+    private fun constrainedProjections(): Array<Array<FloatArray>> =
         Array(a.size) { relation -> constrainedProjection(a[relation], entityVec.asSequence()) }
 
     internal fun constrainedProjection(
-        matrix: Array<DoubleArray>,
-        entities: Sequence<DoubleArray>,
-    ): Array<DoubleArray> {
+        matrix: Array<FloatArray>,
+        entities: Sequence<FloatArray>,
+    ): Array<FloatArray> {
         val divisor = projectionDivisor(matrix, entities)
-        return if (divisor == 1.0) {
+        return if (divisor == 1f) {
             matrix
         } else {
             Array(matrix.size) { row ->
-                DoubleArray(matrix[row].size) { column -> matrix[row][column] / divisor }
+                FloatArray(matrix[row].size) { column -> matrix[row][column] / divisor }
             }
         }
     }
 
     private fun projectionDivisor(
-        matrix: Array<DoubleArray>,
-        entities: Sequence<DoubleArray>,
-    ): Double {
+        matrix: Array<FloatArray>,
+        entities: Sequence<FloatArray>,
+    ): Float {
         val columns = matrix.first().size
-        val columnSums = DoubleArray(columns)
-        var maxRowSum = 0.0
+        val columnSums = FloatArray(columns)
+        var maxRowSum = 0f
         for (row in matrix) {
-            var rowSum = 0.0
+            var rowSum = 0f
             for (column in row.indices) {
                 val magnitude = Math.abs(row[column])
                 rowSum += magnitude
@@ -499,13 +644,13 @@ class TransR : Embedding {
             maxRowSum = maxOf(maxRowSum, rowSum)
         }
         // Unit-length inputs and this operator-norm bound let compliant matrices skip the scan.
-        if (maxRowSum * columnSums.max() <= 1.0) return 1.0
+        if (maxRowSum * columnSums.max() <= 1f) return 1f
 
-        var maxNormSquared = 1.0
+        var maxNormSquared = 1f
         for (entity in entities) {
-            var normSquared = 0.0
+            var normSquared = 0f
             for (column in 0 until columns) {
-                var projected = 0.0
+                var projected = 0f
                 for (row in matrix.indices) {
                     projected += entity[row] * matrix[row][column]
                 }
@@ -516,5 +661,5 @@ class TransR : Embedding {
         return sqrt(maxNormSquared)
     }
 
-    private fun sqr(x: Double): Double = x * x
+    private fun sqr(x: Float): Float = x * x
 }

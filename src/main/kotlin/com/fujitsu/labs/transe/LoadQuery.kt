@@ -95,14 +95,14 @@ class LoadQuery {
 
     private fun isVar0(str: String): Boolean = str.startsWith("?")
 
-    private fun parseVar(str: String): Pair<String, Double> {
+    private fun parseVar(str: String): Pair<String, Float> {
         val regex0 = """\s*\?\?(\S*)\s*\(([0-9.-]+)\)\s*""".toRegex()
         var result = regex0.matchEntire(str)
         if (result != null) {
-            return Pair(result.groupValues[1], result.groupValues[2].toDouble())
+            return Pair(result.groupValues[1], result.groupValues[2].toFloat())
         } else {
             result = """\s*\?\?(\S*)\s*""".toRegex().matchEntire(str)
-            return Pair(result!!.groupValues[1], 0.0)
+            return Pair(result!!.groupValues[1], 0f)
         }
     }
 

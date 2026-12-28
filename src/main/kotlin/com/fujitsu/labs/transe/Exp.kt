@@ -34,5 +34,5 @@ data class Exp(
     /**
      * The confidence score or probability assigned to this predicted triple.
      */
-    val score: Double,
+    val score: Float,
 )

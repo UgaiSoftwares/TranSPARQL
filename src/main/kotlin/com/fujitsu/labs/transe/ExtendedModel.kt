@@ -20,7 +20,7 @@ class ExtendedModel private constructor(
 ) {
     private data class Prediction(
         val exp: Exp,
-        val scores: Map<String, Double>,
+        val scores: Map<String, Float>,
     )
 
     constructor(transE: Embedding, model0: Model, expList: MutableList<Exp>) :
@@ -62,7 +62,7 @@ class ExtendedModel private constructor(
     }
 
     /** Candidates shared by all occurrences of a variable, ranked by their largest distance. */
-    val predictMap: Map<String, Map<String, Double>> =
+    val predictMap: Map<String, Map<String, Float>> =
         predictions.fold(linkedMapOf()) { scores, prediction ->
             checkActive()
             val name = prediction.exp.valName

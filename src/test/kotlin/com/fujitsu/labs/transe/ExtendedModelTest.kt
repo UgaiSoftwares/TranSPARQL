@@ -21,15 +21,15 @@ class ExtendedModelTest {
             TransE().apply {
                 entityNdMap0 =
                     mapOf(
-                        "urn:a" to Nd4j.create(doubleArrayOf(0.0)),
-                        "urn:b" to Nd4j.create(doubleArrayOf(2.0)),
+                        "urn:a" to Nd4j.create(floatArrayOf(0.0f)),
+                        "urn:b" to Nd4j.create(floatArrayOf(2.0f)),
                     )
-                relationNdMap0 = mapOf("urn:r" to Nd4j.create(doubleArrayOf(0.0)))
+                relationNdMap0 = mapOf("urn:r" to Nd4j.create(floatArrayOf(0.0f)))
             }
         val expressions =
             mutableListOf(
-                Exp("urn:a", "urn:r", "X", "X", "tail", 0.5),
-                Exp("urn:b", "urn:r", "X", "X", "tail", 0.5),
+                Exp("urn:a", "urn:r", "X", "X", "tail", 0.5f),
+                Exp("urn:b", "urn:r", "X", "X", "tail", 0.5f),
             )
         val source = ModelFactory.createDefaultModel()
         val synchronous = ExtendedModel(embedding, source, expressions)
@@ -52,12 +52,12 @@ class ExtendedModelTest {
     fun cancellationIsCheckedWhileScoringCandidates() {
         val embedding =
             TransE().apply {
-                entityNdMap0 = (0 until 32).associate { "urn:e$it" to Nd4j.create(doubleArrayOf(it.toDouble())) }
-                relationNdMap0 = mapOf("urn:r" to Nd4j.create(doubleArrayOf(0.0)))
+                entityNdMap0 = (0 until 32).associate { "urn:e$it" to Nd4j.create(floatArrayOf(it.toFloat())) }
+                relationNdMap0 = mapOf("urn:r" to Nd4j.create(floatArrayOf(0.0f)))
             }
         var checks = 0
         assertThrows(CancellationException::class.java) {
-            embedding.predict("urn:e0", "urn:r", "X", "tail", Double.POSITIVE_INFINITY) {
+            embedding.predict("urn:e0", "urn:r", "X", "tail", Float.POSITIVE_INFINITY) {
                 if (++checks == 5) throw CancellationException("test cancellation")
             }
         }
@@ -68,7 +68,7 @@ class ExtendedModelTest {
     fun preparesTrainsAndPredictsFromDefaultWorkers() {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
-        val predictions = query.exps.map { it.copy(score = Double.POSITIVE_INFINITY) }.toMutableList()
+        val predictions = query.exps.map { it.copy(score = Float.POSITIVE_INFINITY) }.toMutableList()
         val barrier = CyclicBarrier(2)
 
         runBlocking {
@@ -95,7 +95,7 @@ class ExtendedModelTest {
         transE.run()
         val predictions =
             MutableList(12) { index ->
-                query.exps[index % query.exps.size].copy(valName = "P$index", score = Double.POSITIVE_INFINITY)
+                query.exps[index % query.exps.size].copy(valName = "P$index", score = Float.POSITIVE_INFINITY)
             }
 
         val model = runBlocking { ExtendedModel.create(transE, csv.model, predictions) }
@@ -108,10 +108,10 @@ class ExtendedModelTest {
 
     private fun fixedEmbeddings(csv: LoadCSV): TransE =
         TransE().apply {
-            entityNdMap0 = csv.entities.associateWith { Nd4j.create(doubleArrayOf(0.0)) }
+            entityNdMap0 = csv.entities.associateWith { Nd4j.create(floatArrayOf(0.0f)) }
             relationNdMap0 =
                 csv.relations.associateWith {
-                    Nd4j.create(doubleArrayOf(if (it == "http://ex.com/r2") 0.0 else 2.0))
+                    Nd4j.create(floatArrayOf(if (it == "http://ex.com/r2") 0.0f else 2.0f))
                 }
         }
 
@@ -120,7 +120,7 @@ class ExtendedModelTest {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val queryObject = LoadQuery(ClassLoader.getSystemResource("query3.csv").path)
         val transE = fixedEmbeddings(csv)
-        val predictions = queryObject.exps.map { it.copy(score = 1.1) }.toMutableList()
+        val predictions = queryObject.exps.map { it.copy(score = 1.1f) }.toMutableList()
         val extendedModel = ExtendedModel(transE, csv.model, predictions)
         val model = extendedModel.model
         val head = model.createResource("http://ex.com/C")
