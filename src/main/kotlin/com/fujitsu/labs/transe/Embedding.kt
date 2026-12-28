@@ -11,6 +11,13 @@ import java.util.Properties
 import java.util.SplittableRandom
 import java.util.concurrent.ThreadLocalRandom
 
+/**
+ * Mutable training state and prediction vectors for one graph.
+ *
+ * Finish preparing, training, or loading vectors before sharing an instance with prediction callers.
+ * While an instance is serving predictions, keep its vectors and caches read-only. To replace a model,
+ * train or load a separate instance and publish it only after it is ready.
+ */
 abstract class Embedding {
     protected val property = Properties()
     protected val l1Flag: Boolean
@@ -44,10 +51,14 @@ abstract class Embedding {
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
 
+    @Volatile
     var entityNdMap0: Map<String, INDArray> = mapOf()
+
+    @Volatile
     var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
 
+    @Synchronized
     protected fun getEntityNdMap(): Map<String, INDArray> {
         if (entityNdMap0.isEmpty()) {
             entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
@@ -55,11 +66,39 @@ abstract class Embedding {
         return entityNdMap0
     }
 
+    @Synchronized
     protected fun getRelationNdMap(): Map<String, INDArray> {
         if (relationNdMap0.isEmpty()) {
             relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
         }
         return relationNdMap0
+    }
+
+    protected class PredictionOptions(
+        val threshold: Double? = null,
+        val checkActive: () -> Unit = {},
+    )
+
+    protected fun rankCandidates(
+        candidates: Map<String, INDArray>,
+        options: PredictionOptions,
+        score: (Map.Entry<String, INDArray>) -> Double,
+    ): Map<String, Double> {
+        val accepted = mutableListOf<Pair<String, Double>>()
+        for (candidate in candidates.entries) {
+            options.checkActive()
+            val distance = score(candidate)
+            if (options.threshold == null || distance < options.threshold) {
+                accepted.add(candidate.key to distance)
+            }
+        }
+        options.checkActive()
+        accepted.sortWith { first, second ->
+            options.checkActive()
+            first.second.compareTo(second.second)
+        }
+        options.checkActive()
+        return accepted.toMap()
     }
 
     constructor() : this(ClassLoader.getSystemResource("params.properties").openStream())
@@ -115,55 +154,57 @@ abstract class Embedding {
         tail: String,
         location: String,
         score: Double,
+    ): Map<String, Double> = predict(head, relation, tail, location, score) {}
+
+    internal fun predict(
+        head: String,
+        relation: String,
+        tail: String,
+        location: String,
+        score: Double,
+        checkActive: () -> Unit,
     ): Map<String, Double> {
-        if (location.equals("tail")) {
-            return predictTail(head, relation, score)
-        } else if (location.equals("relation")) {
-            return predictRelation(head, tail, score)
-        } else if (location.equals("head")) {
-            return predictHead(relation, tail, score)
-        } else {
-            return mapOf()
+        checkActive()
+        val options = PredictionOptions(score, checkActive)
+        return when (location) {
+            "head" -> scoreHead(relation, tail, options)
+            "relation" -> scoreRelation(head, tail, options)
+            "tail" -> scoreTail(head, relation, options)
+            else -> emptyMap()
         }
     }
 
-    /**
-     * ヘッドとリレーションからテールを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
-     */
     fun predictTail(
         head: String,
         relation: String,
         minScore: Double,
-    ): Map<String, Double> =
-        predictTail0(head, relation).filter {
-            it.value < minScore
-        }
+    ): Map<String, Double> = scoreTail(head, relation, PredictionOptions(minScore))
 
-    /**
-     * ヘッドとテールからリレーションを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
-     */
-    private fun predictRelation(
-        head: String,
-        tail: String,
-        minScore: Double,
-    ): Map<String, Double> =
-        predictRelation0(head, tail).filter {
-            it.value < minScore
-        }
-
-    /**
-     * ヘッドとリレーションからテールを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
-     */
-    private fun predictHead(
+    protected open fun scoreHead(
         relation: String,
         tail: String,
-        minScore: Double,
+        options: PredictionOptions,
+    ): Map<String, Double> = filterPredictions(predictHead0(relation, tail), options)
+
+    protected open fun scoreRelation(
+        head: String,
+        tail: String,
+        options: PredictionOptions,
+    ): Map<String, Double> = filterPredictions(predictRelation0(head, tail), options)
+
+    protected open fun scoreTail(
+        head: String,
+        relation: String,
+        options: PredictionOptions,
+    ): Map<String, Double> = filterPredictions(predictTail0(head, relation), options)
+
+    private fun filterPredictions(
+        scores: Map<String, Double>,
+        options: PredictionOptions,
     ): Map<String, Double> =
-        predictHead0(relation, tail).filter {
-            it.value < minScore
+        scores.filterValues { distance ->
+            options.checkActive()
+            options.threshold == null || distance < options.threshold
         }
 
     protected fun rand(
@@ -224,37 +265,100 @@ abstract class Embedding {
         ok.add(Triple(e1, r, e2))
     }
 
-    /**
-     * 予測したベクトルをファイルに保存する.
-     * @param fileName 保存するファイル名.
-     */
-    fun saveVectors(fileName: String) {
-        val oos = ObjectOutputStream(FileOutputStream(fileName))
-        oos.writeObject(entityVec)
-        oos.writeObject(relationVec)
-        oos.writeObject(id2entity)
-        oos.writeObject(id2relation)
-        oos.close()
+    data class RankingMetrics(
+        val meanRank: Double,
+        val hitsAt10: Double,
+    )
+
+    data class LinkPredictionMetrics(
+        val raw: RankingMetrics,
+        val filtered: RankingMetrics,
+    )
+
+    protected fun rankLinkPredictions(
+        test: List<Triple<Int, Int, Int>>,
+        known: Set<Triple<Int, Int, Int>>,
+        score: (head: Int, tail: Int, relation: Int) -> Double,
+    ): LinkPredictionMetrics {
+        var rawRankSum = 0.0
+        var filteredRankSum = 0.0
+        var rawHits = 0
+        var filteredHits = 0
+        for ((head, relation, tail) in test) {
+            val targetDistance = score(head, tail, relation)
+            for (predictHead in listOf(true, false)) {
+                var rawRank = 1.0
+                var filteredRank = 1.0
+                for (entity in 0 until entityNum) {
+                    val candidateHead = if (predictHead) entity else head
+                    val candidateTail = if (predictHead) tail else entity
+                    if (candidateHead == head && candidateTail == tail) continue
+                    val distance = score(candidateHead, candidateTail, relation)
+                    // Average the tied positions so ranks do not depend on entity ordering.
+                    val rankIncrement =
+                        when {
+                            distance < targetDistance -> 1.0
+                            distance == targetDistance -> 0.5
+                            else -> continue
+                        }
+                    rawRank += rankIncrement
+                    if (Triple(candidateHead, relation, candidateTail) !in known) {
+                        filteredRank += rankIncrement
+                    }
+                }
+                rawRankSum += rawRank
+                filteredRankSum += filteredRank
+                if (rawRank <= 10.0) rawHits++
+                if (filteredRank <= 10.0) filteredHits++
+            }
+        }
+        val count = 2.0 * test.size
+        return LinkPredictionMetrics(
+            RankingMetrics(rawRankSum / count, rawHits / count),
+            RankingMetrics(filteredRankSum / count, filteredHits / count),
+        )
     }
 
-    fun loadVectors(fileName: String) {
-        val oos = ObjectInputStream(FileInputStream(fileName))
-        var x = oos.readObject()
-        when (x) {
-            is Array<*> -> entityVec = x as Array<DoubleArray>
+    internal fun copyRelationVectors(): Array<DoubleArray> = Array(relationVec.size) { relationVec[it].copyOf() }
+
+    fun saveVectors(fileName: String) {
+        ObjectOutputStream(FileOutputStream(fileName)).use { output ->
+            output.writeObject(entityVec)
+            output.writeObject(relationVec)
+            output.writeObject(id2entity)
+            output.writeObject(id2relation)
+            writeExtraVectors(output)
         }
-        x = oos.readObject()
-        when (x) {
-            is Array<*> -> relationVec = x as Array<DoubleArray>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
-        }
-        oos.close()
     }
+
+    @Suppress("UNCHECKED_CAST")
+    fun loadVectors(fileName: String) {
+        ObjectInputStream(FileInputStream(fileName)).use { input ->
+            val entities = input.readObject() as Array<DoubleArray>
+            val relations = input.readObject() as Array<DoubleArray>
+            val entityNames = input.readObject() as MutableMap<Int, String>
+            val relationNames = input.readObject() as MutableMap<Int, String>
+            readExtraVectors(input, entities, relations)
+            entityVec = entities
+            relationVec = relations
+            id2entity = entityNames
+            id2relation = relationNames
+            entityNum = entities.size
+            relationNum = relations.size
+            entity2id.clear()
+            entityNames.forEach { (id, name) -> entity2id[name] = id }
+            relation2id.clear()
+            relationNames.forEach { (id, name) -> relation2id[name] = id }
+            entityNdMap0 = emptyMap()
+            relationNdMap0 = emptyMap()
+        }
+    }
+
+    protected open fun writeExtraVectors(output: ObjectOutputStream) = Unit
+
+    protected open fun readExtraVectors(
+        input: ObjectInputStream,
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+    ) = Unit
 }

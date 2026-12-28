@@ -19,7 +19,7 @@ import kotlin.system.measureTimeMillis
 
 private val logger = KotlinLogging.logger {}
 
-fun main(args: Array<String>) {
+suspend fun main(args: Array<String>) {
     val options =
         Options().apply {
             addOption("h", false, "display this help")
@@ -100,7 +100,7 @@ fun main(args: Array<String>) {
         logger.info { "Query CSV Loading..." }
         val queryObject = LoadQuery(cmds[1])
         val exps = queryObject.exps
-        val extendedModel = ExtendedModel(transE, csv.model, exps)
+        val extendedModel = ExtendedModel.create(transE, csv.model, exps)
         val query = QueryFactory.create(queryObject.getQueryString())
         logger.info { "Start Query Execution..." }
         val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()

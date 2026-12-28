@@ -1,53 +1,154 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
+import org.apache.jena.rdf.model.ModelFactory
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert
-import java.io.StringWriter
+import org.junit.Assert.assertThrows
+import org.nd4j.linalg.factory.Nd4j
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.TimeUnit
 
 class ExtendedModelTest {
+    @org.junit.Test
+    fun repeatedVariableDoesNotReuseAnotherExpressionsCandidates() {
+        val embedding =
+            TransE().apply {
+                entityNdMap0 =
+                    mapOf(
+                        "urn:a" to Nd4j.create(doubleArrayOf(0.0)),
+                        "urn:b" to Nd4j.create(doubleArrayOf(2.0)),
+                    )
+                relationNdMap0 = mapOf("urn:r" to Nd4j.create(doubleArrayOf(0.0)))
+            }
+        val expressions =
+            mutableListOf(
+                Exp("urn:a", "urn:r", "X", "X", "tail", 0.5),
+                Exp("urn:b", "urn:r", "X", "X", "tail", 0.5),
+            )
+        val source = ModelFactory.createDefaultModel()
+        val synchronous = ExtendedModel(embedding, source, expressions)
+        val parallel = runBlocking { ExtendedModel.create(embedding, source, expressions) }
+
+        assertThat(parallel.model.isIsomorphicWith(synchronous.model)).isTrue()
+        for (result in listOf(synchronous, parallel)) {
+            val model = result.model
+            val a = model.createResource("urn:a")
+            val b = model.createResource("urn:b")
+            val r = model.createProperty("urn:r")
+            assertThat(model.contains(a, r, a)).isTrue()
+            assertThat(model.contains(b, r, b)).isTrue()
+            assertThat(model.contains(a, r, b)).isFalse()
+            assertThat(result.predictMap.getValue("X")).isEmpty()
+        }
+    }
+
+    @org.junit.Test
+    fun cancellationIsCheckedWhileScoringCandidates() {
+        val embedding =
+            TransE().apply {
+                entityNdMap0 = (0 until 32).associate { "urn:e$it" to Nd4j.create(doubleArrayOf(it.toDouble())) }
+                relationNdMap0 = mapOf("urn:r" to Nd4j.create(doubleArrayOf(0.0)))
+            }
+        var checks = 0
+        assertThrows(CancellationException::class.java) {
+            embedding.predict("urn:e0", "urn:r", "X", "tail", Double.POSITIVE_INFINITY) {
+                if (++checks == 5) throw CancellationException("test cancellation")
+            }
+        }
+        assertThat(checks).isEqualTo(5)
+    }
+
+    @org.junit.Test(timeout = 10000)
+    fun preparesTrainsAndPredictsFromDefaultWorkers() {
+        val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
+        val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
+        val predictions = query.exps.map { it.copy(score = Double.POSITIVE_INFINITY) }.toMutableList()
+        val barrier = CyclicBarrier(2)
+
+        runBlocking {
+            listOf(TransE(), TransR())
+                .map { embedding ->
+                    async(Dispatchers.Default) {
+                        barrier.await(5, TimeUnit.SECONDS)
+                        embedding.prepare(csv.entities, csv.relations, csv.triples).run()
+                        barrier.await(5, TimeUnit.SECONDS)
+                        val synchronous = ExtendedModel(embedding, csv.model, predictions)
+                        val parallel = ExtendedModel.create(embedding, csv.model, predictions)
+                        assertThat(parallel.predictMap).isEqualTo(synchronous.predictMap)
+                        assertThat(parallel.model.isIsomorphicWith(synchronous.model)).isTrue()
+                    }
+                }.awaitAll()
+        }
+    }
+
+    @org.junit.Test(timeout = 10000)
+    fun predictsMultipleExpressionsWithColdCaches() {
+        val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
+        val query = LoadQuery(ClassLoader.getSystemResource("query3.csv").path)
+        val transE = TransE().prepare(csv.entities, csv.relations, emptyList())
+        transE.run()
+        val predictions =
+            MutableList(12) { index ->
+                query.exps[index % query.exps.size].copy(valName = "P$index", score = Double.POSITIVE_INFINITY)
+            }
+
+        val model = runBlocking { ExtendedModel.create(transE, csv.model, predictions) }
+        assertThat(model.predictMap.keys).containsExactlyElementsOf(predictions.map { it.valName })
+        for (prediction in predictions) {
+            val expected = if (prediction.varLocation == "relation") csv.relations else csv.entities
+            assertThat(model.predictMap.getValue(prediction.valName).keys).containsExactlyInAnyOrderElementsOf(expected)
+        }
+    }
+
+    private fun fixedEmbeddings(csv: LoadCSV): TransE =
+        TransE().apply {
+            entityNdMap0 = csv.entities.associateWith { Nd4j.create(doubleArrayOf(0.0)) }
+            relationNdMap0 =
+                csv.relations.associateWith {
+                    Nd4j.create(doubleArrayOf(if (it == "http://ex.com/r2") 0.0 else 2.0))
+                }
+        }
+
     @org.junit.Test
     fun test2() {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val queryObject = LoadQuery(ClassLoader.getSystemResource("query3.csv").path)
-        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
-        transE.prepare(csv.entities, csv.relations, csv.triples)
-        transE.run()
-        val extendedModel = ExtendedModel(transE, csv.model, queryObject.exps)
-        val sw = StringWriter()
-        extendedModel.model.write(sw, "TURTLE")
-        extendedModel.model.write(System.out, "TURTLE")
-        Assert.assertTrue(sw.toString().startsWith("<http://ex.com/C>"))
-        sw.close()
-        println(extendedModel.predictMap)
-        assertThat(
-            extendedModel.predictMap
-                .get("RELATION")!!
-                .toList()[0]
-                .first,
-        ).isEqualTo("http://ex.com/r2")
-//        assertThat(extendedModel.predictMap.get("HEAD")!!.toList()[0].first).isEqualTo("http://ex.com/A")
-//        assertThat(extendedModel.predictMap.get("TAIL")!!.toList()[0].first).isEqualTo("http://ex.com/A")
+        val transE = fixedEmbeddings(csv)
+        val predictions = queryObject.exps.map { it.copy(score = 1.1) }.toMutableList()
+        val extendedModel = ExtendedModel(transE, csv.model, predictions)
+        val model = extendedModel.model
+        val head = model.createResource("http://ex.com/C")
+        val relation = model.createProperty("http://ex.com/r2")
+        val tail = model.createResource("http://ex.com/A")
+        assertThat(model.contains(head, relation, tail)).isTrue()
+        assertThat(extendedModel.predictMap.getValue("RELATION").keys).containsExactly("http://ex.com/r2")
     }
 
     @org.junit.Test
     fun test4() {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val queryObject = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
-        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
-        transE.prepare(csv.entities, csv.relations, csv.triples)
-        transE.run()
+        val transE = fixedEmbeddings(csv)
         val extendedModel = ExtendedModel(transE, csv.model, queryObject.exps)
         val query = QueryFactory.create(queryObject.getQueryString())
 
-        val qexec = QueryExecutionFactory.create(query, extendedModel.model)
-        val resultSet = qexec.execSelect()
-        var qs = resultSet.next()
-        assertThat(qs.get("TAIL").toString()).isEqualTo("http://aaa.com/B")
-        assertThat(qs.get("D").toString()).isEqualTo("http://aaa.com/D")
-        qs = resultSet.next()
-        assertThat(qs.get("TAIL").toString()).isEqualTo("http://ex.com/B")
-        assertThat(qs.get("D").toString()).isEqualTo("http://ex.com/D")
+        QueryExecutionFactory.create(query, extendedModel.model).use { execution ->
+            val resultSet = execution.execSelect()
+            val bindings = mutableListOf<Pair<String, String>>()
+            while (resultSet.hasNext()) {
+                val row = resultSet.next()
+                bindings.add(row.get("TAIL").toString() to row.get("D").toString())
+            }
+            assertThat(bindings).containsExactlyInAnyOrder(
+                "http://aaa.com/B" to "http://aaa.com/D",
+                "http://ex.com/B" to "http://ex.com/D",
+            )
+        }
     }
 }

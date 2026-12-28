@@ -1,111 +1,133 @@
 package com.fujitsu.labs.transe
 
-import org.junit.Assert
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.nd4j.linalg.factory.Nd4j
+import java.util.Properties
+import kotlin.math.sqrt
 
 class TransRTest {
-    @org.junit.Test
-    fun test0() {
-        val transE = TransR()
-        val sampleData = makeSampleData()
-        Assert.assertEquals(4, sampleData.first.size)
-        Assert.assertEquals(2, sampleData.second.size)
-        Assert.assertEquals(3, sampleData.third.size)
-        transE.prepare(sampleData.first, sampleData.second, sampleData.third)
-        transE.run()
-        Assert.assertEquals(200, transE.entityVec[0].size)
-        println(transE.entityVec[0].toList())
-        Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
-        println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
-        Assert.assertEquals(4, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.8).size)
-        println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private fun model(vararg overrides: Pair<String, String>): TransR {
+        val props = Properties()
+        ClassLoader.getSystemResourceAsStream("transe-single-batch.properties").use { props.load(it) }
+        props.setProperty("nbatches", "100")
+        for ((key, value) in overrides) props.setProperty(key, value)
+        val file = tempFolder.newFile()
+        file.outputStream().use { props.store(it, null) }
+        return TransR(file.path)
     }
 
-    @org.junit.Test
-    fun test1() {
-        val transE = TransR(ClassLoader.getSystemResource("params0.properties").path)
-        val sampleData = makeSampleData()
-        Assert.assertEquals(4, sampleData.first.size)
-        Assert.assertEquals(2, sampleData.second.size)
-        Assert.assertEquals(3, sampleData.third.size)
-        transE.prepare(sampleData.first, sampleData.second, sampleData.third)
-        transE.run()
-        Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
-        println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
-        Assert.assertEquals(4, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.7).size)
-        println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
-    }
+    @Test
+    fun updatesSmallGraphAndEnforcesProjectionConstraints() {
+        val transR = model()
+        transR.prepare(
+            listOf("A", "B"),
+            listOf("r"),
+            listOf(Triple("A", "A", "r"), Triple("A", "B", "r"), Triple("B", "B", "r")),
+        )
+        // B-r-A is the only admissible negative for both self-loops.
+        transR.train(arrayOf(doubleArrayOf(1.0, 0.0), doubleArrayOf(0.0, 1.0)), arrayOf(doubleArrayOf(0.0, 0.0)))
 
-//    @org.junit.Test
-    fun test11() {
-        val file = ClassLoader.getSystemResource("graph.csv").path
-        val csv = LoadCSV(file)
-        val transE = TransR(ClassLoader.getSystemResource("params0.properties").path)
-        transE.prepare(csv.entities, csv.relations, csv.triples)
-        transE.run()
-        val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
-        val exp = query.exps[0]
-
-        /**
-         * TAIL の予測
-         */
-        var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        Assert.assertEquals(6, predict.size)
-        println(predict)
-//        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
-        /**
-         * RELATIONの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        Assert.assertEquals(3, predict.size)
-        Assert.assertEquals("http://ex.com/r2", predict.toList()[0].first)
-        /**
-         * HEADの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        Assert.assertEquals(6, predict.size)
-        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
-    }
-
-//    @org.junit.Test
-    fun test12() {
-        val file = ClassLoader.getSystemResource("graph.csv").path
-        val csv = LoadCSV(file)
-        val transE = TransR(ClassLoader.getSystemResource("params1.properties").path)
-        transE.prepare(csv.entities, csv.relations, csv.triples)
-        transE.run()
-        val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
-        val exp = query.exps[0]
-
-        /**
-         * TAIL の予測
-         */
-        var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        Assert.assertEquals(6, predict.size)
-        println(predict)
-//        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
-        /**
-         * RELATIONの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        Assert.assertEquals(3, predict.size)
-        Assert.assertEquals("http://ex.com/r2", predict.toList()[0].first)
-        /**
-         * HEADの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        Assert.assertEquals(6, predict.size)
-        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
-    }
-
-    private fun makeSampleData(): Triple<List<String>, List<String>, List<Triple<String, String, String>>> {
-        val entities = listOf("http://ex.com/A", "http://ex.com/B", "http://ex.com/C", "http://ex.com/D")
-        val relations = listOf("http://ex.com/r1", "http://ex.com/r2")
-        val triples =
-            listOf(
-                Triple("http://ex.com/A", "http://ex.com/B", "http://ex.com/r1"),
-                Triple("http://ex.com/A", "http://ex.com/C", "http://ex.com/r1"),
-                Triple("http://ex.com/A", "http://ex.com/D", "http://ex.com/r2"),
+        val projection = transR.getRelationMatrixMap().getValue("r")
+        assertNotEquals(0.0, transR.entityVec[0][1], 1e-12)
+        assertNotEquals(0.0, projection.getDouble(0, 1), 1e-12)
+        for (entity in transR.entityVec) {
+            assertTrue(entity.sumOf { it * it } <= 1.0 + 1e-12)
+            assertTrue(
+                Nd4j
+                    .create(entity)
+                    .mmul(projection)
+                    .norm2Number()
+                    .toDouble() <= 1.0 + 1e-6,
             )
-        return Triple(entities, relations, triples)
+        }
+    }
+
+    @Test
+    fun sumsBothPairGradientsBeforeApplyingOneBatchUpdate() {
+        val transR = model("batchSize" to "3")
+        transR.prepare(
+            listOf("A", "B"),
+            listOf("r"),
+            listOf(Triple("A", "A", "r"), Triple("A", "B", "r"), Triple("B", "B", "r")),
+        )
+        transR.train(arrayOf(doubleArrayOf(1.0, 0.0), doubleArrayOf(0.0, 1.0)), arrayOf(doubleArrayOf(0.0, 0.0)))
+
+        val length = sqrt(1.2 * 1.2 + 0.2 * 0.2)
+        assertEquals(1.2 / length, transR.entityVec[0][0], 1e-12)
+        assertEquals(-0.2 / length, transR.entityVec[0][1], 1e-12)
+        assertEquals(0.4, transR.predictTail0("A", "r").getValue("A"), 1e-6)
+        val divisor = sqrt(1.48 * 1.48 + 0.48 * 0.48) / length
+        assertEquals(-0.2 / divisor, transR.getRelationMatrixMap().getValue("r").getDouble(0, 1), 1e-6)
+    }
+
+    @Test
+    fun onlyScalesProjectionsThatExceedTheActualNormLimit() {
+        val transR = model()
+        val diagonal = sqrt(0.5)
+        val rotation = arrayOf(doubleArrayOf(diagonal, diagonal), doubleArrayOf(-diagonal, diagonal))
+        val entities = sequenceOf(doubleArrayOf(1.0, 0.0), doubleArrayOf(0.0, 1.0))
+        assertSame(rotation, transR.constrainedProjection(rotation, entities))
+
+        val stretch = arrayOf(doubleArrayOf(2.0, 0.0), doubleArrayOf(0.0, 0.5))
+        assertSame(stretch, transR.constrainedProjection(stretch, sequenceOf(doubleArrayOf(0.0, 1.0))))
+        val checkpoint = transR.constrainedProjection(stretch, entities)
+        assertEquals(1.0, checkpoint[0][0], 0.0)
+        assertEquals(0.25, checkpoint[1][1], 0.0)
+        assertEquals(2.0, stretch[0][0], 0.0)
+        assertEquals(0.5, stretch[1][1], 0.0)
+    }
+
+    @Test(timeout = 5000)
+    fun finishesWhenEveryReplacementIsKnown() {
+        val transR = model()
+        transR.prepare(listOf("A"), listOf("r"), listOf(Triple("A", "A", "r"))).run()
+        assertEquals(setOf("A"), transR.predictTail0("A", "r").keys)
+    }
+
+    @Test
+    fun savesRectangularProjectionsAndRestoresPredictionsAndEvaluation() {
+        val transR = model("relationDimension" to "1", "l1Flag" to "false")
+        val test = listOf(Triple("B", "A", "r"))
+        transR
+            .prepare(
+                listOf("A", "B"),
+                listOf("r"),
+                listOf(Triple("A", "A", "r"), Triple("A", "B", "r"), Triple("B", "B", "r")),
+            ).run(test, patience = 1)
+        assertEquals(2, transR.getRelationMatrixMap().getValue("r").rows())
+        assertEquals(1, transR.getRelationMatrixMap().getValue("r").columns())
+
+        val file = tempFolder.newFile()
+        transR.saveVectors(file.path)
+        val restored = TransR().apply { loadVectors(file.path) }
+        assertEquals(transR.predictTail0("A", "r"), restored.predictTail0("A", "r"))
+        assertEquals(transR.predictHead0("r", "A"), restored.predictHead0("r", "A"))
+        assertEquals(transR.predictRelation0("A", "B"), restored.predictRelation0("A", "B"))
+        assertEquals(transR.evaluate(test), restored.evaluate(test))
+        assertEquals(1.0, restored.evaluate(test).filtered.meanRank, 0.0)
+    }
+
+    @Test
+    fun scoresWithTheSameDistanceAsTraining() {
+        for ((l1, expected) in listOf("true" to 3.0, "false" to 5.0)) {
+            val transR = model("l1Flag" to l1, "nepoch" to "0")
+            transR.prepare(listOf("A", "B"), listOf("r"), emptyList())
+            transR.train(
+                arrayOf(doubleArrayOf(1.0, 0.0), doubleArrayOf(0.0, 1.0)),
+                arrayOf(doubleArrayOf(1.0, 0.0)),
+            )
+            assertEquals(expected, transR.predictTail0("A", "r").getValue("B"), 1e-6)
+            assertEquals(expected, transR.predictHead0("r", "B").getValue("A"), 1e-6)
+            assertEquals(expected, transR.predictRelation0("A", "B").getValue("r"), 1e-6)
+        }
     }
 }

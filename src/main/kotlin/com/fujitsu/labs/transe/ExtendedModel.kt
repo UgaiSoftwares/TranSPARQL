@@ -1,104 +1,98 @@
 package com.fujitsu.labs.transe
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Represents an RDF model extended with prediction results.
- *
- * This class takes an existing RDF model and a list of prediction results (`Exp`), uses the provided embedding model
- * (`Embedding`) to generate predictions, and augments the RDF model with these predicted triples.
- *
- * @property transE The embedding model used for making predictions.
- * @property model0 The original RDF model to be extended.
- * @property expList The mutable list of prediction targets (triples to be predicted and added).
- * @constructor Initializes the extended model by running predictions and updating the RDF model accordingly.
+ * Copies an RDF graph and adds the predictions from a trained embedding.
+ * The synchronous constructor computes predictions on the caller's thread.
+ * Coroutine callers can use [create] to compute the predictions in parallel.
  */
-class ExtendedModel(
-    /**
-     * The embedding model used for making predictions.
-     */
-    private val transE: Embedding,
-    /**
-     * The original RDF model to be extended.
-     */
-    private val model0: Model,
-    /**
-     * The mutable list of prediction targets (triples to be predicted and added).
-     */
-    private val expList: MutableList<Exp>,
+class ExtendedModel private constructor(
+    model0: Model,
+    predictions: List<Prediction>,
+    checkActive: () -> Unit,
 ) {
-    /**
-     * Logger for debugging and monitoring the prediction and model extension process.
-     */
-    private val logger = KotlinLogging.logger {}
+    private data class Prediction(
+        val exp: Exp,
+        val scores: Map<String, Double>,
+    )
 
-    /**
-     * 拡張されたモデル
-     */
-    val model: Model
+    constructor(transE: Embedding, model0: Model, expList: MutableList<Exp>) :
+        this(model0, expList.map { predict(transE, it) }, {})
 
-    /**
-     * 予測結果のマップ
-     */
-    val predictMap: Map<String, Map<String, Double>>
+    companion object {
+        /** Computes predictions with a bounded number of workers, then adds their triples to a graph copy. */
+        suspend fun create(
+            transE: Embedding,
+            model0: Model,
+            expList: List<Exp>,
+        ): ExtendedModel =
+            coroutineScope {
+                val expressions = expList.toList()
+                val predictions = arrayOfNulls<Prediction>(expressions.size)
+                val next = AtomicInteger()
+                val workerCount = minOf(expressions.size, Runtime.getRuntime().availableProcessors())
+                coroutineScope {
+                    repeat(workerCount) {
+                        launch(Dispatchers.Default) {
+                            while (true) {
+                                ensureActive()
+                                val index = next.getAndIncrement()
+                                if (index >= expressions.size) break
+                                predictions[index] = predict(transE, expressions[index]) { ensureActive() }
+                            }
+                        }
+                    }
+                }
+                ensureActive()
+                ExtendedModel(model0, predictions.map { checkNotNull(it) }) { ensureActive() }
+            }
+
+        private fun predict(
+            embedding: Embedding,
+            exp: Exp,
+            checkActive: () -> Unit = {},
+        ): Prediction = Prediction(exp, embedding.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score, checkActive))
+    }
+
+    /** Candidates shared by all occurrences of a variable, ranked by their largest distance. */
+    val predictMap: Map<String, Map<String, Double>> =
+        predictions.fold(linkedMapOf()) { scores, prediction ->
+            checkActive()
+            val name = prediction.exp.valName
+            val previous = scores[name]
+            scores[name] =
+                if (previous == null) {
+                    prediction.scores
+                } else {
+                    previous.entries
+                        .mapNotNull { (candidate, distance) ->
+                            checkActive()
+                            prediction.scores[candidate]?.let { candidate to maxOf(distance, it) }
+                        }.sortedBy { it.second }
+                        .toMap()
+                }
+            scores
+        }
+
+    val model: Model = ModelFactory.createDefaultModel().add(model0)
 
     init {
-        logger.debug { "Start Predictions..." }
-        model = ModelFactory.createDefaultModel().add(model0)
-        predictMap =
-            runBlocking {
-                expList
-                    .map { exp ->
-                        async(Dispatchers.Default) {
-                            logger.warn { "Start(${exp.valName})" }
-                            val predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-                            logger.warn { "End(${exp.valName})" }
-                            exp.valName to predict
-                        }
-                    }.awaitAll()
-                    .toMap()
-            }
-        logger.debug { "End Predictions..." }
-        expList.forEach { exp ->
-            if (exp.varLocation.equals("tail")) {
-                val headResource = model.createResource(fixURI(exp.head))
-                val relationProperty = model.createProperty(fixURI(exp.relation))
-                predictMap[exp.valName]?.forEach { (tailKey, _) ->
-                    val tailResource = model.createResource(fixURI(tailKey))
-                    headResource.addProperty(relationProperty, tailResource)
-                }
-            } else if (exp.varLocation.equals("head")) {
-                val tailResource = model.createResource(fixURI(exp.tail))
-                val relationProperty = model.createProperty(fixURI(exp.relation))
-                predictMap[exp.valName]?.forEach { (headKey, _) ->
-                    val headResource = model.createResource(fixURI(headKey))
-                    headResource.addProperty(relationProperty, tailResource)
-                }
-            } else if (exp.varLocation.equals("relation")) {
-                val headResource = model.createResource(fixURI(exp.head))
-                val tailResource = model.createResource(fixURI(exp.tail))
-                predictMap[exp.valName]?.forEach { (relationKey, _) ->
-                    val relationProperty = model.createProperty(fixURI(relationKey))
-                    headResource.addProperty(relationProperty, tailResource)
-                }
+        for ((exp, scores) in predictions) {
+            checkActive()
+            for (candidate in scores.keys) {
+                checkActive()
+                val head = model.createResource(if (exp.varLocation == "head") candidate else exp.head)
+                val relation = model.createProperty(if (exp.varLocation == "relation") candidate else exp.relation)
+                val tail = model.createResource(if (exp.varLocation == "tail") candidate else exp.tail)
+                head.addProperty(relation, tail)
             }
         }
     }
-
-    /**
-     * Returns the URI string for a given input string.
-     *
-     * This method currently returns the input string unchanged, but can be overridden or modified to apply URI
-     * normalization or transformation as needed.
-     *
-     * @param str The input string to be converted or fixed as a URI.
-     * @return The resulting URI string.
-     */
-    private fun fixURI(str: String): String = str
 }
