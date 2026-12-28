@@ -48,7 +48,7 @@ java -jar build/libs/transe-all.jar -h
 
 ## System requirements
 
-JDK 17 or later is required. The program has been tested on Windows 10 and Linux and is expected to work on macOS.
+JDK 21 or later is required. The program has been tested on Windows 10 and Linux and is expected to work on macOS.
 
 ## Implementation variants
 

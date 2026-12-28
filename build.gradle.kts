@@ -21,9 +21,10 @@ dependencies {
     implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.3")
     implementation("tools.jackson.core:jackson-databind:3.2.4")
     implementation("tools.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:3.2.4")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-jakarta:3.0.0")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer-v2-jakarta:3.0.0")
-    implementation("io.swagger.core.v3:swagger-annotations:3.0.0")
+    val swaggerVersion = "3.0.0"
+    implementation("io.swagger.core.v3:swagger-rest:$swaggerVersion")
+    implementation("io.swagger.core.v3:swagger-rest-servlet-initializer:$swaggerVersion")
+    implementation("io.swagger.core.v3:swagger-annotations:$swaggerVersion")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
@@ -158,7 +159,7 @@ detekt {
 }
 
 gretty {
-    servletContainer = "jetty11"
+    servletContainer = "jetty12ee11"
 }
 
 jacoco {
