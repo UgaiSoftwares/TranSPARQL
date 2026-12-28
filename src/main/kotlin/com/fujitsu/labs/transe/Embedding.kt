@@ -1,6 +1,8 @@
 package com.fujitsu.labs.transe
 
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -94,6 +96,7 @@ abstract class Embedding {
     protected class PredictionOptions(
         val threshold: Float? = null,
         val checkActive: () -> Unit = {},
+        val parallelism: Int = 1,
     )
 
     protected fun rankCandidates(
@@ -101,14 +104,38 @@ abstract class Embedding {
         options: PredictionOptions,
         score: (Map.Entry<String, INDArray>) -> Float,
     ): Map<String, Float> {
-        val accepted = mutableListOf<Pair<String, Float>>()
-        for (candidate in candidates.entries) {
-            options.checkActive()
-            val distance = score(candidate)
-            if (options.threshold == null || distance < options.threshold) {
-                accepted.add(candidate.key to distance)
+        fun scan(
+            entries: Iterable<Map.Entry<String, INDArray>>,
+            checkActive: () -> Unit,
+        ) = buildList {
+            for (candidate in entries) {
+                checkActive()
+                val distance = score(candidate)
+                if (options.threshold == null || distance < options.threshold) {
+                    add(candidate.key to distance)
+                }
             }
         }
+
+        val workers = (candidates.size / MIN_CANDIDATES_PER_WORKER).coerceIn(1, options.parallelism)
+        val accepted =
+            if (workers == 1) {
+                scan(candidates.entries, options.checkActive).toMutableList()
+            } else {
+                val entries = candidates.entries.toList()
+                runBlocking {
+                    List(workers) { worker ->
+                        val from = (entries.size.toLong() * worker / workers).toInt()
+                        val until = (entries.size.toLong() * (worker + 1) / workers).toInt()
+                        async(computeDispatcher) {
+                            scan(entries.subList(from, until)) {
+                                ensureActive()
+                                options.checkActive()
+                            }
+                        }
+                    }.awaitAll().flatten().toMutableList()
+                }
+            }
         options.checkActive()
         accepted.sortWith { first, second ->
             options.checkActive()
@@ -120,6 +147,7 @@ abstract class Embedding {
 
     companion object {
         const val DEFAULT_EVALUATION_PARALLELISM = 8
+        private const val MIN_CANDIDATES_PER_WORKER = 1024
 
         private val computeDispatcher by lazy {
             // Synchronous callers may occupy Dispatchers.Default while waiting for evaluation.
@@ -155,6 +183,9 @@ abstract class Embedding {
 
     protected val evaluationParallelism: Int
         get() = property.getProperty("evaluationParallelism")?.toInt() ?: DEFAULT_EVALUATION_PARALLELISM
+
+    internal val searchParallelism: Int
+        get() = property.getProperty("searchParallelism")?.toInt() ?: 1
 
     protected fun initializeIndices(
         size: Int,
@@ -256,10 +287,11 @@ abstract class Embedding {
         tail: String,
         location: String,
         score: Float,
+        parallelism: Int = 1,
         checkActive: () -> Unit,
     ): Map<String, Float> {
         checkActive()
-        val options = PredictionOptions(score, checkActive)
+        val options = PredictionOptions(score, checkActive, parallelism)
         return when (location) {
             "head" -> scoreHead(relation, tail, options)
             "relation" -> scoreRelation(head, tail, options)

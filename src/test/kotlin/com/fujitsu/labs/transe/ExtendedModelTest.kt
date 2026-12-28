@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.rdf.model.ModelFactory
+import org.apache.jena.shared.AddDeniedException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert.assertThrows
 import org.nd4j.linalg.factory.Nd4j
@@ -15,6 +16,30 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 
 class ExtendedModelTest {
+    @org.junit.Test
+    fun parallelCandidateScanPreservesScoresThresholdAndTieOrder() {
+        val embedding =
+            TransE().apply {
+                entityNdMap0 = (0 until 2048).associate { "urn:e$it" to Nd4j.create(floatArrayOf((it % 3).toFloat())) }
+                relationNdMap0 = mapOf("urn:r" to Nd4j.create(floatArrayOf(0f)))
+            }
+        val expressions = listOf(Exp("urn:e0", "urn:r", "X", "X", "tail", 2f))
+        val source = ModelFactory.createDefaultModel()
+        val head = source.createResource("urn:e0")
+        val relation = source.createProperty("urn:r")
+        source.add(head, relation, head)
+        val sequential = runBlocking { ExtendedModel.create(embedding, source, expressions, parallelism = 1) }
+        val parallel = runBlocking { ExtendedModel.create(embedding, source, expressions, parallelism = 2, copySource = false) }
+
+        assertThat(parallel.predictMap.getValue("X").entries)
+            .containsExactlyElementsOf(sequential.predictMap.getValue("X").entries)
+        assertThat(parallel.model.listStatements().toList())
+            .containsExactlyInAnyOrderElementsOf(sequential.model.listStatements().toList())
+        assertThrows(AddDeniedException::class.java) { parallel.model.add(head, relation, head) }
+        parallel.model.close()
+        assertThat(source.size()).isEqualTo(1L)
+    }
+
     @org.junit.Test
     fun repeatedVariableDoesNotReuseAnotherExpressionsCandidates() {
         val embedding =
@@ -33,7 +58,7 @@ class ExtendedModelTest {
             )
         val source = ModelFactory.createDefaultModel()
         val synchronous = ExtendedModel(embedding, source, expressions)
-        val parallel = runBlocking { ExtendedModel.create(embedding, source, expressions) }
+        val parallel = runBlocking { ExtendedModel.create(embedding, source, expressions, parallelism = 2) }
 
         assertThat(parallel.model.isIsomorphicWith(synchronous.model)).isTrue()
         for (result in listOf(synchronous, parallel)) {
@@ -79,7 +104,7 @@ class ExtendedModelTest {
                         embedding.prepare(csv.entities, csv.relations, csv.triples).run()
                         barrier.await(5, TimeUnit.SECONDS)
                         val synchronous = ExtendedModel(embedding, csv.model, predictions)
-                        val parallel = ExtendedModel.create(embedding, csv.model, predictions)
+                        val parallel = ExtendedModel.create(embedding, csv.model, predictions, parallelism = 2)
                         assertThat(parallel.predictMap).isEqualTo(synchronous.predictMap)
                         assertThat(parallel.model.isIsomorphicWith(synchronous.model)).isTrue()
                     }
@@ -98,7 +123,7 @@ class ExtendedModelTest {
                 query.exps[index % query.exps.size].copy(valName = "P$index", score = Float.POSITIVE_INFINITY)
             }
 
-        val model = runBlocking { ExtendedModel.create(transE, csv.model, predictions) }
+        val model = runBlocking { ExtendedModel.create(transE, csv.model, predictions, parallelism = 8) }
         assertThat(model.predictMap.keys).containsExactlyElementsOf(predictions.map { it.valName })
         for (prediction in predictions) {
             val expected = if (prediction.varLocation == "relation") csv.relations else csv.entities

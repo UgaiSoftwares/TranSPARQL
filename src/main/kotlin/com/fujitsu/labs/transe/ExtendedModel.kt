@@ -4,18 +4,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import org.apache.jena.graph.compose.Union
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
+import org.apache.jena.sparql.graph.GraphReadOnly
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Copies an RDF graph and adds the predictions from a trained embedding.
+ * Combines an RDF graph with predictions from a trained embedding.
  * The synchronous constructor computes predictions on the caller's thread.
  * Coroutine callers can use [create] to compute the predictions in parallel.
  */
 class ExtendedModel private constructor(
     model0: Model,
     predictions: List<Prediction>,
+    copySource: Boolean,
     checkActive: () -> Unit,
 ) {
     private data class Prediction(
@@ -24,20 +27,31 @@ class ExtendedModel private constructor(
     )
 
     constructor(transE: Embedding, model0: Model, expList: MutableList<Exp>) :
-        this(model0, expList.map { predict(transE, it) }, {})
+        this(model0, expList.map { predict(transE, it) }, true, {})
 
     companion object {
-        /** Computes predictions with a bounded number of workers, then adds their triples to a graph copy. */
+        private const val MAX_SEARCH_PARALLELISM = 8
+
+        /**
+         * A configured parallelism also lets workers divide a large candidate scan.
+         * With copySource=false, keep the source open and unchanged while using the read-only result.
+         */
+        @JvmOverloads
         suspend fun create(
             transE: Embedding,
             model0: Model,
             expList: List<Exp>,
+            parallelism: Int = transE.searchParallelism,
+            copySource: Boolean = true,
         ): ExtendedModel =
             coroutineScope {
+                require(parallelism in 1..MAX_SEARCH_PARALLELISM) {
+                    "Search parallelism must be between 1 and $MAX_SEARCH_PARALLELISM"
+                }
                 val expressions = expList.toList()
                 val predictions = arrayOfNulls<Prediction>(expressions.size)
                 val next = AtomicInteger()
-                val workerCount = minOf(expressions.size, Runtime.getRuntime().availableProcessors())
+                val workerCount = minOf(expressions.size, parallelism, Runtime.getRuntime().availableProcessors())
                 coroutineScope {
                     repeat(workerCount) {
                         launch(Dispatchers.Default) {
@@ -45,20 +59,26 @@ class ExtendedModel private constructor(
                                 ensureActive()
                                 val index = next.getAndIncrement()
                                 if (index >= expressions.size) break
-                                predictions[index] = predict(transE, expressions[index]) { ensureActive() }
+                                val scanWorkers = parallelism / workerCount
+                                predictions[index] =
+                                    predict(transE, expressions[index], scanWorkers) { ensureActive() }
                             }
                         }
                     }
                 }
                 ensureActive()
-                ExtendedModel(model0, predictions.map { checkNotNull(it) }) { ensureActive() }
+                ExtendedModel(model0, predictions.map { checkNotNull(it) }, copySource) { ensureActive() }
             }
 
         private fun predict(
             embedding: Embedding,
             exp: Exp,
+            parallelism: Int = 1,
             checkActive: () -> Unit = {},
-        ): Prediction = Prediction(exp, embedding.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score, checkActive))
+        ): Prediction {
+            val scores = embedding.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score, parallelism, checkActive)
+            return Prediction(exp, scores)
+        }
     }
 
     /** Candidates shared by all occurrences of a variable, ranked by their largest distance. */
@@ -81,18 +101,33 @@ class ExtendedModel private constructor(
             scores
         }
 
-    val model: Model = ModelFactory.createDefaultModel().add(model0)
+    val model: Model
 
     init {
+        val additions = ModelFactory.createDefaultModel()
+        if (copySource) additions.add(model0)
         for ((exp, scores) in predictions) {
             checkActive()
             for (candidate in scores.keys) {
                 checkActive()
-                val head = model.createResource(if (exp.varLocation == "head") candidate else exp.head)
-                val relation = model.createProperty(if (exp.varLocation == "relation") candidate else exp.relation)
-                val tail = model.createResource(if (exp.varLocation == "tail") candidate else exp.tail)
+                val head = additions.createResource(if (exp.varLocation == "head") candidate else exp.head)
+                val relation = additions.createProperty(if (exp.varLocation == "relation") candidate else exp.relation)
+                val tail = additions.createResource(if (exp.varLocation == "tail") candidate else exp.tail)
                 head.addProperty(relation, tail)
             }
         }
+        model =
+            if (copySource) {
+                additions
+            } else {
+                val union =
+                    object : Union(additions.graph, model0.graph) {
+                        override fun close() {
+                            additions.close()
+                            closed = true
+                        }
+                    }
+                ModelFactory.createModelForGraph(GraphReadOnly(union))
+            }
     }
 }

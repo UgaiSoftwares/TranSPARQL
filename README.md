@@ -43,6 +43,12 @@ To list the available command-line options, run the following command.
 ./gradlew run --args='-h'
 ```
 
+By default, the CLI scores predictions sequentially and queries a read-only union of
+the source graph and predicted triples. Set `searchParallelism` to a value from 2 to 8
+in the properties file passed with `-p` to score independent expressions and split
+large candidate scans across workers.
+Use `-l` to load a saved model when measuring search time separately from training.
+
 ## TransE training and evaluation
 
 Set `batchSize` in the properties file to choose the number of training triples sampled per update. If omitted, TransE derives the batch size from the training set size and the existing `nbatches` setting. Each batch is sampled independently without replacement within the batch. By default, a negative replaces one endpoint with a different entity. Set `filterTrainingNegatives=true` to also exclude known training triples.
