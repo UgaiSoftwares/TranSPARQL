@@ -19,7 +19,7 @@ dependencies {
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.3")
     implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.3")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.3")
-    implementation("tools.jackson.core:jackson-databind:3.2.4")
+    implementation("tools.jackson.core:jackson-databind:3.3.1")
     implementation("tools.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:3.2.4")
     val swaggerVersion = "3.0.0"
     implementation("io.swagger.core.v3:swagger-rest:$swaggerVersion")
