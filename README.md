@@ -45,11 +45,36 @@ To list the available command-line options, run the following command.
 ./gradlew run --args='-h'
 ```
 
+The CLI accepts SPARQL SELECT files with a `.rq`, `.sparql`, or `.tsparql`
+extension. Save this query as `query.rq` to run the same search against the
+sample graph.
+
+```sparql
+PREFIX ex: <http://ex.com/>
+SELECT ?TAIL ?D WHERE {
+  ex:C ex:r2 ??TAIL(40.0) .
+  ?TAIL ex:r3 ?D .
+  ??D(40.0) ex:r2 ex:A .
+}
+```
+
+```sh
+./gradlew run --args='-r CSV src/test/resources/graph.csv query.rq'
+```
+
+Put each predictor in a simple triple in the outer `WHERE` group, with one
+`??variable(threshold)` and two constant terms in that triple. Use ordinary
+`?variable` references in the projection and elsewhere in the query. Standard
+clauses such as `FILTER` and `ORDER BY` operate on the extended graph.
+
 By default, the CLI scores predictions sequentially and queries a read-only union of
 the source graph and predicted triples. Set `searchParallelism` to a value from 2 to 8
 in the properties file passed with `-p` to score independent expressions and split
 large candidate scans across workers.
 Use `-l` to load a saved model when measuring search time separately from training.
+
+See [Server.md](Server.md) for the HTTP query API, per-predicate model selection,
+and the interactive query page.
 
 ## TransE training and evaluation
 

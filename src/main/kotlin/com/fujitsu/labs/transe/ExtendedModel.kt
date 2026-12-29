@@ -43,6 +43,14 @@ class ExtendedModel private constructor(
             expList: List<Exp>,
             parallelism: Int = transE.searchParallelism,
             copySource: Boolean = true,
+        ): ExtendedModel = createWithModels(model0, expList, parallelism, copySource) { transE }
+
+        internal suspend fun createWithModels(
+            model0: Model,
+            expList: List<Exp>,
+            parallelism: Int,
+            copySource: Boolean,
+            selectModel: (Exp) -> Embedding,
         ): ExtendedModel =
             coroutineScope {
                 require(parallelism in 1..MAX_SEARCH_PARALLELISM) {
@@ -60,8 +68,9 @@ class ExtendedModel private constructor(
                                 val index = next.getAndIncrement()
                                 if (index >= expressions.size) break
                                 val scanWorkers = parallelism / workerCount
+                                val expression = expressions[index]
                                 predictions[index] =
-                                    predict(transE, expressions[index], scanWorkers) { ensureActive() }
+                                    predict(selectModel(expression), expression, scanWorkers) { ensureActive() }
                             }
                         }
                     }

@@ -5,6 +5,7 @@ import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadCSV
 import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.LoadSparqlQuery
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransR
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -14,6 +15,7 @@ import org.apache.commons.cli.Options
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
+import java.io.File
 import kotlin.system.exitProcess
 import kotlin.system.measureTimeMillis
 
@@ -32,7 +34,7 @@ suspend fun main(args: Array<String>) {
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()
-        formatter.printHelp("TranSPARQL [OPTIONS] graph.ttl query.csv", options)
+        formatter.printHelp("TranSPARQL [OPTIONS] graph.ttl query.{csv,rq,sparql}", options)
         exitProcess(0)
     }
     val cmds = cmd.args
@@ -91,11 +93,14 @@ suspend fun main(args: Array<String>) {
                 }
             logger.info { "End Learning (${timeElapsed}ms)" }
         }
-        logger.info { "Query CSV Loading..." }
-        val queryObject = LoadQuery(cmds[1])
-        val exps = queryObject.exps
+        logger.info { "Loading query..." }
+        val queryFile = File(cmds[1])
+        val (query, exps) =
+            when (queryFile.extension.lowercase()) {
+                "rq", "sparql", "tsparql" -> LoadSparqlQuery(queryFile.readText()).let { it.query to it.exps }
+                else -> LoadQuery(queryFile.path).let { QueryFactory.create(it.getQueryString()) to it.exps }
+            }
         val extendedModel = ExtendedModel.create(transE, csv.model, exps, copySource = false)
-        val query = QueryFactory.create(queryObject.getQueryString())
         logger.info { "Start Query Execution..." }
         QueryExecutionFactory.create(query, extendedModel.model).use { execution ->
             ResultSetFormatter.out(System.out, execution.execSelect(), query)

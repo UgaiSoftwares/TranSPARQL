@@ -176,7 +176,12 @@ abstract class Embedding {
         }
 
         internal fun readProperties(fileName: String? = null): Properties {
-            val input = if (fileName == null) ClassLoader.getSystemResource("params.properties").openStream() else FileInputStream(fileName)
+            val input =
+                if (fileName == null) {
+                    checkNotNull(Embedding::class.java.getResourceAsStream("/params.properties")) { "Cannot find params.properties" }
+                } else {
+                    FileInputStream(fileName)
+                }
             return input.use { stream -> Properties().apply { load(stream) } }
         }
     }

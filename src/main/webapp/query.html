@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TranSPARQL query</title>
+  <style>
+    body { margin: 2rem auto; padding: 0 1rem; max-width: 64rem; font: 1rem/1.5 system-ui, sans-serif; }
+    textarea, pre { box-sizing: border-box; width: 100%; padding: .8rem; border: 1px solid #9099a4; }
+    textarea { font: 1rem/1.5 monospace; resize: vertical; }
+    pre { overflow: auto; background: #f4f6f8; white-space: pre; }
+    button { padding: .45rem .9rem; font: inherit; }
+    .table-scroll { overflow-x: auto; margin-bottom: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    caption { text-align: left; font-weight: 600; padding: .45rem 0; }
+    th, td { padding: .55rem .7rem; text-align: left; vertical-align: top; border-bottom: 1px solid #d4dbe3; }
+    th { background: #edf2f7; }
+    td { overflow-wrap: anywhere; }
+    .score { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .annotation { display: block; color: #485563; font-size: .875rem; }
+    summary { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>TranSPARQL</h1>
+    <form id="search">
+      <label for="query">SPARQL or TranSPARQL SELECT query</label>
+      <textarea id="query" rows="7" required spellcheck="false">SELECT ?license WHERE {
+  &lt;http://ex.com/0&gt; &lt;http://purl.org/net/ns/doas#license&gt; ??license(0.5) .
+}</textarea>
+      <button type="submit">Run query</button>
+      <p id="status" role="status"></p>
+    </form>
+    <div id="output" hidden>
+      <section aria-labelledby="results-heading">
+        <h2 id="results-heading">SPARQL results</h2>
+        <div id="results"></div>
+      </section>
+      <section aria-labelledby="prediction-heading">
+        <h2 id="prediction-heading">Prediction scores</h2>
+        <div id="prediction"></div>
+      </section>
+      <details>
+        <summary>Raw JSON</summary>
+        <pre id="raw-json"></pre>
+      </details>
+    </div>
+  </main>
+  <script>
+    const form = document.getElementById("search");
+    const status = document.getElementById("status");
+    const output = document.getElementById("output");
+    const results = document.getElementById("results");
+    const prediction = document.getElementById("prediction");
+    const rawJson = document.getElementById("raw-json");
+    const button = form.querySelector("button");
+
+    function element(tag, value) {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      return node;
+    }
+
+    function table(container, caption, headers) {
+      const scroll = document.createElement("div");
+      scroll.className = "table-scroll";
+      scroll.tabIndex = 0;
+      scroll.setAttribute("role", "region");
+      scroll.setAttribute("aria-label", caption);
+      const node = document.createElement("table");
+      node.createCaption().textContent = caption;
+      const header = node.createTHead().insertRow();
+      headers.forEach((label) => {
+        const cell = element("th", label);
+        cell.scope = "col";
+        header.append(cell);
+      });
+      scroll.append(node);
+      container.append(scroll);
+      return node.createTBody();
+    }
+
+    function renderResults(data) {
+      const variables = data.head.vars;
+      const bindings = data.results.bindings;
+      results.replaceChildren();
+      if (bindings.length === 0) {
+        results.append(element("p", "No matching results."));
+        return;
+      }
+      const caption = `${bindings.length} ${bindings.length === 1 ? "result" : "results"}`;
+      if (variables.length === 0) {
+        results.append(element("p", caption));
+        return;
+      }
+      const body = table(results, caption, variables.map((variable) => `?${variable}`));
+      bindings.forEach((binding) => {
+        const row = body.insertRow();
+        variables.forEach((variable) => {
+          const cell = row.insertCell();
+          const term = Object.hasOwn(binding, variable) ? binding[variable] : undefined;
+          if (!term) {
+            cell.append(element("span", "Unbound"));
+            cell.lastElementChild.className = "annotation";
+            return;
+          }
+          cell.textContent = term.type === "bnode" ? `_:${term.value}` : term.value;
+          const language = term["xml:lang"];
+          if (language || term.datatype) {
+            const annotation = element("small", language ? `@${language}` : term.datatype);
+            annotation.className = "annotation";
+            cell.append(annotation);
+          }
+        });
+      });
+    }
+
+    function renderPredictions(data) {
+      prediction.replaceChildren();
+      const groups = Object.entries(data);
+      if (groups.length === 0) prediction.append(element("p", "This query has no prediction variables."));
+      groups.forEach(([variable, scores]) => {
+        const candidates = Object.entries(scores).sort((a, b) => a[1] - b[1]);
+        const caption = `?${variable} · ${candidates.length} ${candidates.length === 1 ? "candidate" : "candidates"}`;
+        if (candidates.length === 0) {
+          prediction.append(element("p", `?${variable}: No candidates met the threshold.`));
+          return;
+        }
+        const body = table(prediction, caption, ["Candidate", "Score"]);
+        candidates.forEach(([candidate, score]) => {
+          const row = body.insertRow();
+          row.insertCell().textContent = candidate;
+          const scoreCell = row.insertCell();
+          scoreCell.textContent = String(score);
+          scoreCell.className = "score";
+        });
+      });
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      status.textContent = "Running query…";
+      output.hidden = true;
+      try {
+        const response = await fetch("TransE/webapi/query", {
+          method: "POST",
+          headers: {"Content-Type": "application/sparql-query", "Accept": "application/json"},
+          body: document.getElementById("query").value
+        });
+        if (!response.ok) throw new Error(`Query failed (HTTP ${response.status}).`);
+        const data = await response.json();
+        renderResults(data.SPARQL);
+        renderPredictions(data.Prediction);
+        rawJson.textContent = JSON.stringify(data, null, 2);
+        output.hidden = false;
+        status.textContent = "Query complete.";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
