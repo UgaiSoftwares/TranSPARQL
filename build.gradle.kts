@@ -13,7 +13,7 @@ dependencies {
     implementation("commons-cli:commons-cli:1.11.0")
     implementation("org.apache.jena:jena-core:6.2.0")
     implementation("org.apache.jena:jena-arq:6.2.0")
-    implementation("io.github.oshai:kotlin-logging-jvm:8.0.4")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     implementation("ch.qos.logback:logback-classic:1.6.6")
 //    implementation("ch.qos.logback:logback-access:1.4.14")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.3")
