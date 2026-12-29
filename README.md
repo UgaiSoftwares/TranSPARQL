@@ -16,9 +16,15 @@ cd TranSPARQL
 
 `graph.ttl` contains RDF in Turtle format. Each row in `query.csv` contains three fields in the order `head,relation,tail`.
 
-Prefix a prediction variable with `??` and put a distance threshold in parentheses. TransE uses Manhattan distance when `l1Flag=true` (the default) and Euclidean distance when `l1Flag=false`. A candidate qualifies when its distance is strictly below the threshold. Convert thresholds from the previous squared Euclidean scoring to Euclidean units by taking their square root.
+Prefix a prediction variable with `??` and put a confidence threshold in
+parentheses. By default, `??TYPE(0.9)` accepts candidates with at least 90%
+calibrated confidence. Prediction queries require model-specific coefficients
+in the properties file. See [Prediction confidence](#prediction-confidence)
+for setup.
 
-Save the following query as `query.csv` to try it with the repository's sample CSV graph.
+Save the following query as `query.csv` to try the repository's sample graph
+in distance mode. TransE uses Manhattan distance with `l1Flag=true` and
+Euclidean distance with `l1Flag=false`.
 
 ```csv
 http://ex.com/C,http://ex.com/r2,??TAIL(40.0)
@@ -29,7 +35,7 @@ http://ex.com/C,http://ex.com/r2,??TAIL(40.0)
 The query predicts `TAIL` from `C` and `r2`, follows `r3` from `TAIL` to `D`, and predicts which values of `D` link to `A` via `r2`. The broad threshold is for this example.
 
 ```sh
-./gradlew run --args='-r CSV src/test/resources/graph.csv query.csv'
+./gradlew run --args='--score-mode distance -r CSV src/test/resources/graph.csv query.csv'
 ```
 
 In one run, the result table contained these bindings. Distances and row order can vary between runs.
@@ -59,7 +65,7 @@ SELECT ?TAIL ?D WHERE {
 ```
 
 ```sh
-./gradlew run --args='-r CSV src/test/resources/graph.csv query.rq'
+./gradlew run --args='--score-mode distance -r CSV src/test/resources/graph.csv query.rq'
 ```
 
 Put each predictor in a simple triple in the outer `WHERE` group, with one
@@ -75,6 +81,57 @@ Use `-l` to load a saved model when measuring search time separately from traini
 
 See [Server.md](Server.md) for the HTTP query API, per-predicate model selection,
 and the interactive query page.
+
+## Prediction confidence
+
+The default `predictionScoreMode=confidence` gives TransE, TransR, and
+ComplEx the same threshold meaning. In this mode,
+`??TYPE(0.9)` adds candidates whose **estimated probability of being a
+correct link is at least 90%**. A confidence of exactly `0.9` passes.
+Thresholds must be between `0` and `1`. Existing RDF facts can still match
+the query under ordinary SPARQL rules.
+
+The conversion is `confidence = sigmoid(intercept - slope * raw_score)`.
+The raw score is the model's prediction distance for TransE or TransR and
+the negative logit for ComplEx. Fit a separate intercept and positive
+slope for each trained model. Use the same definition of a correct link
+and comparable candidate selection when building the validation sets.
+For example, for `rdf:type`, restrict the validation candidates to types
+if that is the population for which you want to interpret the probabilities.
+Unobserved links can include true but missing facts, so use reliable
+negative labels and check calibration on independent examples.
+
+To fit coefficients, collect raw scores from held-out labeled examples
+using `predictHead0()`, `predictRelation0()`, or `predictTail0()`.
+Write a tab-separated file with the header `raw_score<TAB>label`, where
+`1` marks a correct link and `0` an incorrect one. Then run, for example,
+
+```sh
+python3 scripts/fit-confidence.py TransE transe-validation.tsv
+```
+
+Copy the generated `confidence.TransE.intercept` and
+`confidence.TransE.slope` settings into the properties file. For TransR
+and ComplEx, repeat with their own validation scores and model names.
+Pass the file with `-p` in the CLI or use it as the server's `paramsFile`.
+The coefficients belong to the trained model and scoring settings used
+to collect the validation scores. Keep them alongside the model when
+loading saved embeddings. Confidence queries require coefficients for
+every model used in the prediction patterns. The bundled settings leave the
+coefficients unset so that each deployment can fit them to its own models.
+Plain SPARQL queries, training, and raw-score APIs are available before
+calibration.
+
+The CLI reports the confidence values, and the server returns them in
+`Prediction` with `"PredictionScoreMode": "confidence"`. The query page
+shows percentages. When a variable occurs in multiple prediction patterns,
+the reported score is the lowest confidence among those patterns. It
+summarizes the weakest match without estimating a joint probability.
+
+For existing distance-based CSV and SPARQL queries, set
+`predictionScoreMode=distance` or pass `--score-mode distance` to the CLI.
+This mode uses the strict `raw_score < threshold` rule. Convert thresholds
+from squared Euclidean scoring to Euclidean units by taking the square root.
 
 ## TransE training and evaluation
 
@@ -142,9 +199,8 @@ worker count. Seeded training uses the same random draws and accumulates each
 coordinate's gradients in the same order across worker counts.
 
 The Kotlin `logit(head, relation, tail)` API returns the paper's score, with higher
-values indicating stronger predictions. The CLI and the candidate prediction APIs
-use the negative logit so that the existing `??` threshold keeps candidates with
-scores strictly below the threshold. For example, `??TAIL(0)` keeps positive logits.
+values indicating stronger predictions. The raw prediction APIs use the
+negative logit. In distance mode, `??TAIL(0)` keeps positive logits.
 `-s` and `-l` save and restore ComplEx models and their known training triples.
 
 ```kotlin

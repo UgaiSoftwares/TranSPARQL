@@ -32,6 +32,7 @@ class LoadSparqlQueryTest {
         source.add(b, source.createProperty("http://ex.com/label"), "literal ??ignored(9)")
         val embedding =
             TransE().apply {
+                configurePredictionScoreMode("distance")
                 entityNdMap0 = mapOf(a.uri to Nd4j.create(floatArrayOf(0f)), b.uri to Nd4j.create(floatArrayOf(1f)))
                 relationNdMap0 = mapOf("http://ex.com/r" to Nd4j.create(floatArrayOf(1f)))
             }
@@ -84,6 +85,7 @@ class LoadSparqlQueryTest {
         }
         val embedding =
             TransE().apply {
+                configurePredictionScoreMode("distance")
                 entityNdMap0 =
                     mapOf("A" to 0f, "B" to 0.04f, "C" to 3f, "Actor" to 1f, "Male" to 2f)
                         .mapKeys { prefix + it.key }

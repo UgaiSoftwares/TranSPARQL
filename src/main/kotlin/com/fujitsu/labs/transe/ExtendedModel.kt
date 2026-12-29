@@ -19,6 +19,7 @@ class ExtendedModel private constructor(
     model0: Model,
     predictions: List<Prediction>,
     copySource: Boolean,
+    val confidenceMode: Boolean,
     checkActive: () -> Unit,
 ) {
     private data class Prediction(
@@ -27,7 +28,7 @@ class ExtendedModel private constructor(
     )
 
     constructor(transE: Embedding, model0: Model, expList: MutableList<Exp>) :
-        this(model0, expList.map { predict(transE, it) }, true, {})
+        this(model0, expList.map { predict(transE, it) }, true, transE.usesPredictionConfidence, {})
 
     companion object {
         private const val MAX_SEARCH_PARALLELISM = 8
@@ -57,6 +58,11 @@ class ExtendedModel private constructor(
                     "Search parallelism must be between 1 and $MAX_SEARCH_PARALLELISM"
                 }
                 val expressions = expList.toList()
+                val embeddings = expressions.map(selectModel)
+                val confidenceMode = embeddings.firstOrNull()?.usesPredictionConfidence ?: false
+                require(embeddings.all { it.usesPredictionConfidence == confidenceMode }) {
+                    "Use the same prediction score mode for all models in a query"
+                }
                 val predictions = arrayOfNulls<Prediction>(expressions.size)
                 val next = AtomicInteger()
                 val workerCount = minOf(expressions.size, parallelism, Runtime.getRuntime().availableProcessors())
@@ -70,13 +76,13 @@ class ExtendedModel private constructor(
                                 val scanWorkers = parallelism / workerCount
                                 val expression = expressions[index]
                                 predictions[index] =
-                                    predict(selectModel(expression), expression, scanWorkers) { ensureActive() }
+                                    predict(embeddings[index], expression, scanWorkers) { ensureActive() }
                             }
                         }
                     }
                 }
                 ensureActive()
-                ExtendedModel(model0, predictions.map { checkNotNull(it) }, copySource) { ensureActive() }
+                ExtendedModel(model0, predictions.map { checkNotNull(it) }, copySource, confidenceMode) { ensureActive() }
             }
 
         private fun predict(
@@ -90,7 +96,7 @@ class ExtendedModel private constructor(
         }
     }
 
-    /** Candidates shared by all occurrences of a variable, ranked by their largest distance. */
+    /** Candidates shared by all occurrences of a variable, ranked by their weakest score. */
     val predictMap: Map<String, Map<String, Float>> =
         predictions.fold(linkedMapOf()) { scores, prediction ->
             checkActive()
@@ -101,11 +107,14 @@ class ExtendedModel private constructor(
                     prediction.scores
                 } else {
                     previous.entries
-                        .mapNotNull { (candidate, distance) ->
+                        .mapNotNull { (candidate, score) ->
                             checkActive()
-                            prediction.scores[candidate]?.let { candidate to maxOf(distance, it) }
-                        }.sortedBy { it.second }
-                        .toMap()
+                            prediction.scores[candidate]?.let {
+                                candidate to if (confidenceMode) minOf(score, it) else maxOf(score, it)
+                            }
+                        }.sortedWith { first, second ->
+                            if (confidenceMode) second.second.compareTo(first.second) else first.second.compareTo(second.second)
+                        }.toMap()
                 }
             scores
         }

@@ -27,7 +27,7 @@
     <form id="search">
       <label for="query">SPARQL or TranSPARQL SELECT query</label>
       <textarea id="query" rows="7" required spellcheck="false">SELECT ?license WHERE {
-  &lt;http://ex.com/0&gt; &lt;http://purl.org/net/ns/doas#license&gt; ??license(0.5) .
+  &lt;http://ex.com/0&gt; &lt;http://purl.org/net/ns/doas#license&gt; ?license .
 }</textarea>
       <button type="submit">Run query</button>
       <p id="status" role="status"></p>
@@ -116,27 +116,29 @@
       });
     }
 
-    function renderPredictions(data) {
+    function renderPredictions(data, confidenceMode) {
       prediction.replaceChildren();
       const groups = Object.entries(data);
       if (groups.length === 0) prediction.append(element("p", "This query has no prediction variables."));
       groups.forEach(([variable, scores]) => {
-        const candidates = Object.entries(scores).sort((a, b) => a[1] - b[1]);
+        const candidates = Object.entries(scores).sort((a, b) => confidenceMode ? b[1] - a[1] : a[1] - b[1]);
         const caption = `?${variable} · ${candidates.length} ${candidates.length === 1 ? "candidate" : "candidates"}`;
         if (candidates.length === 0) {
           prediction.append(element("p", `?${variable}: No candidates met the threshold.`));
           return;
         }
-        const body = table(prediction, caption, ["Candidate", "Score"]);
+        const body = table(prediction, caption, ["Candidate", confidenceMode ? "Confidence" : "Score"]);
         candidates.forEach(([candidate, score]) => {
           const row = body.insertRow();
           row.insertCell().textContent = candidate;
           const scoreCell = row.insertCell();
-          scoreCell.textContent = String(score);
+          scoreCell.textContent = confidenceMode ? percent.format(score) : String(score);
           scoreCell.className = "score";
         });
       });
     }
+
+    const percent = new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 2});
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -144,15 +146,18 @@
       status.textContent = "Running query…";
       output.hidden = true;
       try {
-        const response = await fetch("TransE/webapi/query", {
+        const response = await fetch("/TranSPARQL/api/query", {
           method: "POST",
           headers: {"Content-Type": "application/sparql-query", "Accept": "application/json"},
           body: document.getElementById("query").value
         });
-        if (!response.ok) throw new Error(`Query failed (HTTP ${response.status}).`);
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          throw new Error(error.error || `Query failed (HTTP ${response.status}).`);
+        }
         const data = await response.json();
         renderResults(data.SPARQL);
-        renderPredictions(data.Prediction);
+        renderPredictions(data.Prediction, data.PredictionScoreMode === "confidence");
         rawJson.textContent = JSON.stringify(data, null, 2);
         output.hidden = false;
         status.textContent = "Query complete.";

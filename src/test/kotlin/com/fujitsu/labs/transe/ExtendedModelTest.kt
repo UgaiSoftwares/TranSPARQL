@@ -16,10 +16,12 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 
 class ExtendedModelTest {
+    private fun distanceModel(): TransE = TransE().also { it.configurePredictionScoreMode("distance") }
+
     @org.junit.Test
     fun parallelCandidateScanPreservesScoresThresholdAndTieOrder() {
         val embedding =
-            TransE().apply {
+            distanceModel().apply {
                 entityNdMap0 = (0 until 2048).associate { "urn:e$it" to Nd4j.create(floatArrayOf((it % 3).toFloat())) }
                 relationNdMap0 = mapOf("urn:r" to Nd4j.create(floatArrayOf(0f)))
             }
@@ -43,7 +45,7 @@ class ExtendedModelTest {
     @org.junit.Test
     fun repeatedVariableDoesNotReuseAnotherExpressionsCandidates() {
         val embedding =
-            TransE().apply {
+            distanceModel().apply {
                 entityNdMap0 =
                     mapOf(
                         "urn:a" to Nd4j.create(floatArrayOf(0.0f)),
@@ -76,7 +78,7 @@ class ExtendedModelTest {
     @org.junit.Test
     fun cancellationIsCheckedWhileScoringCandidates() {
         val embedding =
-            TransE().apply {
+            distanceModel().apply {
                 entityNdMap0 = (0 until 32).associate { "urn:e$it" to Nd4j.create(floatArrayOf(it.toFloat())) }
                 relationNdMap0 = mapOf("urn:r" to Nd4j.create(floatArrayOf(0.0f)))
             }
@@ -97,7 +99,7 @@ class ExtendedModelTest {
         val barrier = CyclicBarrier(2)
 
         runBlocking {
-            listOf(TransE(), TransR())
+            listOf(distanceModel(), TransR().also { it.configurePredictionScoreMode("distance") })
                 .map { embedding ->
                     async(Dispatchers.Default) {
                         barrier.await(5, TimeUnit.SECONDS)
@@ -116,7 +118,7 @@ class ExtendedModelTest {
     fun predictsMultipleExpressionsWithColdCaches() {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val query = LoadQuery(ClassLoader.getSystemResource("query3.csv").path)
-        val transE = TransE().prepare(csv.entities, csv.relations, emptyList())
+        val transE = distanceModel().prepare(csv.entities, csv.relations, emptyList())
         transE.run()
         val predictions =
             MutableList(12) { index ->
@@ -132,7 +134,7 @@ class ExtendedModelTest {
     }
 
     private fun fixedEmbeddings(csv: LoadCSV): TransE =
-        TransE().apply {
+        distanceModel().apply {
             entityNdMap0 = csv.entities.associateWith { Nd4j.create(floatArrayOf(0.0f)) }
             relationNdMap0 =
                 csv.relations.associateWith {

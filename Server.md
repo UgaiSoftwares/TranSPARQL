@@ -4,7 +4,7 @@ Build the WAR with `./gradlew war` and deploy `build/libs/TranSPARQL.war`
 to a Jakarta Servlet 6.1 container such as Jetty 12 EE 11. With the
 `/TranSPARQL` context path, the interactive query page is
 `/TranSPARQL/query.html` and the API base path is
-`/TranSPARQL/TransE/webapi`. The page shows SPARQL bindings in a table and
+`/TranSPARQL/api/`. The page shows SPARQL bindings in a table and
 groups prediction scores by variable. Expand **Raw JSON** to inspect the
 original response.
 
@@ -13,31 +13,60 @@ original response.
 Send a SPARQL SELECT or TranSPARQL query as the request body.
 
 ```sh
-curl -X POST 'http://localhost:8080/TranSPARQL/TransE/webapi/query' \
+curl -X POST 'http://localhost:8080/TranSPARQL/api/query' \
   -H 'Content-Type: application/sparql-query' \
   --data-binary @query.rq
 ```
 
-Put predictors such as `??license(0.5)` in simple triples in the outer
+Put predictors such as `??license(0.9)` in simple triples in the outer
 `WHERE` group. Use one predictor and two constant terms per prediction triple.
 The server reads the configured RDF graph, computes independent prediction
 patterns in parallel, and executes the rewritten SPARQL against a read-only
 union of the original graph and predicted triples. `FROM`, `FROM NAMED`, and
 `SERVICE` are unavailable on the server endpoint.
 
-The response contains two JSON objects. `SPARQL` uses the standard SPARQL
-SELECT results format. `Prediction` maps each prediction variable to its
-candidate nodes and scores.
+The response separates the final query results from the prediction scores.
+This example shows one result for `?license`.
 
 ```json
 {
   "SPARQL": {
-    "head": {"vars": ["license"]},
-    "results": {"bindings": []}
+    "head": {
+      "vars": ["license"]
+    },
+    "results": {
+      "bindings": [
+        {
+          "license": {
+            "type": "uri",
+            "value": "http://creativecommons.org/licenses/GPL/2.0/"
+          }
+        }
+      ]
+    }
   },
-  "Prediction": {"license": {}}
+  "Prediction": {
+    "license": {
+      "http://creativecommons.org/licenses/GPL/2.0/": 0.94
+    }
+  },
+  "PredictionScoreMode": "confidence"
 }
 ```
+
+- `SPARQL.results.bindings` lists the final result rows. Each row gives the
+  values bound to the selected variables. Here, `?license` is bound to one URI.
+- `Prediction.license` lists the candidates and model scores for
+  `??license(...)`. In this example the estimated confidence is 94%, so it
+  passes a threshold of `0.9`. An empty candidate object means none passed.
+- The final rows can include facts already in the RDF graph. They can also
+  exclude predicted candidates when other query conditions fail.
+
+[Confidence mode](README.md#prediction-confidence) is the default. Supply
+model-specific calibration coefficients in `paramsFile` to run prediction
+queries. The query page displays confidences as percentages. For older
+queries with distance thresholds, set `predictionScoreMode=distance` in
+`paramsFile`.
 
 ## Select prediction models
 

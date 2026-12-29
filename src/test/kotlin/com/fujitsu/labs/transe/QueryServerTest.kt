@@ -116,6 +116,7 @@ class QueryServerTest {
 
         fun vectors(relation: Float): TransE =
             TransE().apply {
+                configurePredictionScoreMode("distance")
                 entityNdMap0 =
                     rdf.entities
                         .withIndex()

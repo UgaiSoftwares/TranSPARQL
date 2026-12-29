@@ -20,6 +20,8 @@ import java.io.ObjectOutputStream
 import java.util.Properties
 import java.util.SplittableRandom
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.sqrt
 
 /**
@@ -97,7 +99,68 @@ abstract class Embedding {
         val threshold: Float? = null,
         val checkActive: () -> Unit = {},
         val parallelism: Int = 1,
-    )
+        val confidence: ((Float) -> Float)? = null,
+    ) {
+        fun score(raw: Float): Float = confidence?.invoke(raw) ?: raw
+
+        fun accepts(value: Float): Boolean = threshold == null || if (confidence == null) value < threshold else value >= threshold
+
+        fun compare(
+            first: Float,
+            second: Float,
+        ): Int = if (confidence == null) first.compareTo(second) else second.compareTo(first)
+    }
+
+    internal val usesPredictionConfidence: Boolean
+        get() =
+            when (val mode = property.getProperty("predictionScoreMode", "confidence").trim()) {
+                "distance" -> false
+                "confidence" -> true
+                else -> throw IllegalArgumentException("Unknown predictionScoreMode: $mode")
+            }
+
+    private val predictionCalibration =
+        lazy {
+            if (!usesPredictionConfidence) {
+                null
+            } else {
+                val prefix = "confidence.${javaClass.simpleName}"
+
+                fun coefficient(name: String): Float =
+                    requireNotNull(property.getProperty("$prefix.$name")?.toFloatOrNull()?.takeIf(Float::isFinite)) {
+                        "Confidence mode requires a finite $prefix.$name"
+                    }
+                val intercept = coefficient("intercept")
+                val slope = coefficient("slope")
+                require(slope > 0f) { "$prefix.slope must be positive" }
+                val calibrate: (Float) -> Float = { raw ->
+                    val logit = intercept - slope * raw
+                    val e = exp(-abs(logit))
+                    if (logit >= 0f) 1f / (1f + e) else e / (1f + e)
+                }
+                calibrate
+            }
+        }
+
+    internal fun configurePredictionScoreMode(mode: String) {
+        check(!predictionCalibration.isInitialized()) { "Set the prediction score mode before running a prediction" }
+        require(mode == "confidence" || mode == "distance") { "Unknown predictionScoreMode: $mode" }
+        property.setProperty("predictionScoreMode", mode)
+    }
+
+    internal fun validatePredictionConfiguration() {
+        predictionCalibration.value
+    }
+
+    private fun predictionOptions(
+        threshold: Float,
+        checkActive: () -> Unit = {},
+        parallelism: Int = 1,
+    ): PredictionOptions {
+        val calibration = predictionCalibration.value
+        require(calibration == null || threshold in 0f..1f) { "Confidence thresholds must be between 0 and 1" }
+        return PredictionOptions(threshold, checkActive, parallelism, calibration)
+    }
 
     protected fun <T> rankCandidates(
         candidates: Map<String, T>,
@@ -110,9 +173,9 @@ abstract class Embedding {
         ) = buildList {
             for (candidate in entries) {
                 checkActive()
-                val distance = score(candidate)
-                if (options.threshold == null || distance < options.threshold) {
-                    add(candidate.key to distance)
+                val value = options.score(score(candidate))
+                if (options.accepts(value)) {
+                    add(candidate.key to value)
                 }
             }
         }
@@ -139,7 +202,7 @@ abstract class Embedding {
         options.checkActive()
         accepted.sortWith { first, second ->
             options.checkActive()
-            first.second.compareTo(second.second)
+            options.compare(first.second, second.second)
         }
         options.checkActive()
         return accepted.toMap()
@@ -307,7 +370,7 @@ abstract class Embedding {
         checkActive: () -> Unit,
     ): Map<String, Float> {
         checkActive()
-        val options = PredictionOptions(score, checkActive, parallelism)
+        val options = predictionOptions(score, checkActive, parallelism)
         return when (location) {
             "head" -> scoreHead(relation, tail, options)
             "relation" -> scoreRelation(head, tail, options)
@@ -320,7 +383,7 @@ abstract class Embedding {
         head: String,
         relation: String,
         minScore: Float,
-    ): Map<String, Float> = scoreTail(head, relation, PredictionOptions(minScore))
+    ): Map<String, Float> = scoreTail(head, relation, predictionOptions(minScore))
 
     protected open fun scoreHead(
         relation: String,
@@ -344,9 +407,12 @@ abstract class Embedding {
         scores: Map<String, Float>,
         options: PredictionOptions,
     ): Map<String, Float> =
-        scores.filterValues { distance ->
-            options.checkActive()
-            options.threshold == null || distance < options.threshold
+        buildMap {
+            for ((candidate, raw) in scores) {
+                options.checkActive()
+                val value = options.score(raw)
+                if (options.accepts(value)) put(candidate, value)
+            }
         }
 
     protected fun vecLen(a: FloatArray): Float {

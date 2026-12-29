@@ -30,6 +30,7 @@ suspend fun main(args: Array<String>) {
             addOption("e", true, "embedding algorithm (default: TransE) TransE, TransR or ComplEx")
             addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
             addOption("p", true, "property file")
+            addOption(null, "score-mode", true, "prediction score mode (confidence or distance)")
         }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
@@ -61,6 +62,7 @@ suspend fun main(args: Array<String>) {
             "complex" -> if (properties == null) ComplEx() else ComplEx(properties)
             else -> error("Unknown embedding algorithm: ${cmd.getOptionValue("e")}")
         }
+    cmd.getOptionValue("score-mode")?.let(transE::configurePredictionScoreMode)
     if (cmd.hasOption("s")) {
         val entities = csv.entities
         val relations = csv.relations
@@ -78,6 +80,14 @@ suspend fun main(args: Array<String>) {
         logger.info { "End Learning (${timeElapsed}ms)" }
         transE.saveVectors(cmd.getOptionValue("s"))
     } else {
+        logger.info { "Loading query..." }
+        val queryFile = File(cmds[1])
+        val (query, exps) =
+            when (queryFile.extension.lowercase()) {
+                "rq", "sparql", "tsparql" -> LoadSparqlQuery(queryFile.readText()).let { it.query to it.exps }
+                else -> LoadQuery(queryFile.path).let { QueryFactory.create(it.getQueryString()) to it.exps }
+            }
+        if (exps.isNotEmpty()) transE.validatePredictionConfiguration()
         if (cmd.hasOption("l")) {
             logger.info { "Vector Loading..." }
             transE.loadVectors(cmd.getOptionValue("l"))
@@ -93,13 +103,6 @@ suspend fun main(args: Array<String>) {
                 }
             logger.info { "End Learning (${timeElapsed}ms)" }
         }
-        logger.info { "Loading query..." }
-        val queryFile = File(cmds[1])
-        val (query, exps) =
-            when (queryFile.extension.lowercase()) {
-                "rq", "sparql", "tsparql" -> LoadSparqlQuery(queryFile.readText()).let { it.query to it.exps }
-                else -> LoadQuery(queryFile.path).let { QueryFactory.create(it.getQueryString()) to it.exps }
-            }
         val extendedModel = ExtendedModel.create(transE, csv.model, exps, copySource = false)
         logger.info { "Start Query Execution..." }
         QueryExecutionFactory.create(query, extendedModel.model).use { execution ->
@@ -108,7 +111,8 @@ suspend fun main(args: Array<String>) {
         logger.info { "End Query Execution..." }
         extendedModel.model.close()
         exps.forEach { exp ->
-            print("Score of " + exp.valName + " = ")
+            val label = if (extendedModel.confidenceMode) "Confidence" else "Score"
+            print("$label of ${exp.valName} = ")
             println(extendedModel.predictMap[exp.valName])
         }
     }

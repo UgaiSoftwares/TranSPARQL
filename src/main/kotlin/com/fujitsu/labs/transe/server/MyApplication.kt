@@ -3,5 +3,5 @@ package com.fujitsu.labs.transe.server
 import jakarta.ws.rs.ApplicationPath
 import org.glassfish.jersey.server.ResourceConfig
 
-@ApplicationPath("/webapi")
+@ApplicationPath("/api")
 class MyApplication : ResourceConfig()

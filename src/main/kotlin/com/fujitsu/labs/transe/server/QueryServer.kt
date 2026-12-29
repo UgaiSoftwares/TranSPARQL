@@ -20,6 +20,7 @@ import jakarta.ws.rs.Path
 import jakarta.ws.rs.Produces
 import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.MediaType
+import jakarta.ws.rs.core.Response
 import kotlinx.coroutines.runBlocking
 import org.apache.jena.query.ARQ
 import org.apache.jena.query.Query
@@ -63,6 +64,7 @@ class QueryServer internal constructor(
     private data class SearchResult(
         val sparql: ByteArray,
         val prediction: Map<String, Map<String, Float>>,
+        val confidenceMode: Boolean,
     )
 
     @GET
@@ -119,10 +121,11 @@ class QueryServer internal constructor(
                     if (exp.varLocation == "relation") fallback else overrides[exp.relation] ?: fallback
                 }
             }
-        return mapOf(
-            "SPARQL" to mapper.readTree(result.sparql),
-            "Prediction" to result.prediction,
-        )
+        return buildMap {
+            put("SPARQL", mapper.readTree(result.sparql))
+            put("Prediction", result.prediction)
+            if (result.confidenceMode) put("PredictionScoreMode", "confidence")
+        }
     }
 
     private fun requireModel(name: String): Embedding =
@@ -147,7 +150,7 @@ class QueryServer internal constructor(
                 .set(ARQ.httpServiceAllowed, false)
                 .build()
                 .use { execution -> ResultSetFormatter.outputAsJSON(output, execution.execSelect()) }
-            return SearchResult(output.toByteArray(), extended.predictMap)
+            return SearchResult(output.toByteArray(), extended.predictMap, extended.confidenceMode)
         } finally {
             extended.model.close()
         }
@@ -178,10 +181,20 @@ class QueryServer internal constructor(
         try {
             action()
         } catch (error: QueryParseException) {
-            throw BadRequestException(error.message, error)
+            throw invalidQuery(error)
         } catch (error: IllegalArgumentException) {
-            throw BadRequestException(error.message, error)
+            throw invalidQuery(error)
         }
+
+    private fun invalidQuery(error: RuntimeException): BadRequestException {
+        val response =
+            Response
+                .status(Response.Status.BAD_REQUEST)
+                .type(MediaType.APPLICATION_JSON)
+                .entity(mapOf("error" to (error.message ?: "Invalid query")))
+                .build()
+        return BadRequestException(response, error)
+    }
 
     private data class Configuration(
         val rdf: LoadRDF,

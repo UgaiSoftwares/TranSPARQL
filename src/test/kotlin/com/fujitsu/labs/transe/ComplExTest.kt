@@ -31,7 +31,11 @@ class ComplExTest {
         val a = "http://ex.com/A"
         val b = "http://ex.com/B"
         val r = "http://ex.com/r"
-        val model = ComplEx().apply { loadVectors(file.path) }
+        val model =
+            ComplEx().apply {
+                configurePredictionScoreMode("distance")
+                loadVectors(file.path)
+            }
         assertEquals(1f, model.logit(a, r, b), 0f)
         assertEquals(-1f, model.logit(b, r, a), 0f)
         assertEquals(mapOf(b to -1f), model.predictTail(a, r, 0f))
