@@ -4,6 +4,8 @@ This repository is the reference implementation of TranSPARQL, the SPARQL extens
 
 The TransE implementation uses knowledge graph embeddings to predict the tail entity given a head entity and a relation.
 
+AIFB reproduction results and instructions are available in [Experiments.md](Experiments.md).
+
 ## Usage
 
 ```sh
