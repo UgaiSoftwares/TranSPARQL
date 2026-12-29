@@ -131,7 +131,11 @@ tasks {
         manifest {
             attributes["Main-Class"] = application.mainClass
         }
-        minimize()
+        // Some runtime classes are discovered through Java services and reflection.
+        mergeServiceFiles()
+        filesMatching("META-INF/services/**") {
+            duplicatesStrategy = DuplicatesStrategy.INCLUDE
+        }
     }
 }
 

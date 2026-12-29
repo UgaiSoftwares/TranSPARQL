@@ -99,13 +99,13 @@ abstract class Embedding {
         val parallelism: Int = 1,
     )
 
-    protected fun rankCandidates(
-        candidates: Map<String, INDArray>,
+    protected fun <T> rankCandidates(
+        candidates: Map<String, T>,
         options: PredictionOptions,
-        score: (Map.Entry<String, INDArray>) -> Float,
+        score: (Map.Entry<String, T>) -> Float,
     ): Map<String, Float> {
         fun scan(
-            entries: Iterable<Map.Entry<String, INDArray>>,
+            entries: Iterable<Map.Entry<String, T>>,
             checkActive: () -> Unit,
         ) = buildList {
             for (candidate in entries) {
@@ -196,16 +196,27 @@ abstract class Embedding {
         require(parallelism in 1..DEFAULT_EVALUATION_PARALLELISM) {
             "Initialization parallelism must be between 1 and $DEFAULT_EVALUATION_PARALLELISM"
         }
+        val workers = if (size * workPerIndex < 1_000_000) 1 else parallelism
+        forParallelRanges(size, workers) { start, end ->
+            for (index in start until end) initialize(index)
+        }
+    }
+
+    protected fun forParallelRanges(
+        size: Int,
+        parallelism: Int,
+        action: (Int, Int) -> Unit,
+    ) {
         val workers = minOf(parallelism, size)
-        if (workers <= 1 || size * workPerIndex < 1_000_000) {
-            for (index in 0 until size) initialize(index)
+        if (workers <= 1) {
+            action(0, size)
         } else {
             runBlocking {
                 repeat(workers) { worker ->
                     launch(computeDispatcher) {
                         val start = (size.toLong() * worker / workers).toInt()
                         val end = (size.toLong() * (worker + 1) / workers).toInt()
-                        for (index in start until end) initialize(index)
+                        action(start, end)
                     }
                 }
             }
@@ -384,10 +395,13 @@ abstract class Embedding {
         target.ok.addAll(ok)
     }
 
-    data class RankingMetrics(
-        val meanRank: Float,
-        val hitsAt10: Float,
-    )
+    data class RankingMetrics
+        @JvmOverloads
+        constructor(
+            val meanRank: Float,
+            val hitsAt10: Float,
+            val meanReciprocalRank: Float = 0f,
+        )
 
     data class LinkPredictionMetrics(
         val raw: RankingMetrics,
@@ -532,6 +546,8 @@ abstract class Embedding {
         private var doubledRanks = 0L
         private var hits = 0f
         private var compensation = 0f
+        private var reciprocalRanks = 0f
+        private var reciprocalCompensation = 0f
 
         fun add(
             better: Int,
@@ -544,9 +560,15 @@ abstract class Embedding {
             val next = hits + adjusted
             compensation = (next - hits) - adjusted
             hits = next
+            val reciprocal = 1f / (1f + better + 0.5f * otherTied)
+            val adjustedReciprocal = reciprocal - reciprocalCompensation
+            val nextReciprocal = reciprocalRanks + adjustedReciprocal
+            reciprocalCompensation = (nextReciprocal - reciprocalRanks) - adjustedReciprocal
+            reciprocalRanks = nextReciprocal
         }
 
-        fun average(count: Long): RankingMetrics = RankingMetrics(doubledRanks.toFloat() / (2f * count), hits / count)
+        fun average(count: Long): RankingMetrics =
+            RankingMetrics(doubledRanks.toFloat() / (2f * count), hits / count, reciprocalRanks / count)
     }
 
     protected fun copyRelationVectors(): Array<FloatArray> = Array(relationVec.size) { relationVec[it].copyOf() }

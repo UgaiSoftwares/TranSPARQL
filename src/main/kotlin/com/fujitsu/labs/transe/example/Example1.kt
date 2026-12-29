@@ -1,6 +1,6 @@
 package com.fujitsu.labs.transe.example
 
-import com.fujitsu.labs.transe.Embedding
+import com.fujitsu.labs.transe.ComplEx
 import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadCSV
 import com.fujitsu.labs.transe.LoadQuery
@@ -25,14 +25,14 @@ suspend fun main(args: Array<String>) {
             addOption("h", false, "display this help")
             addOption("s", true, "save vectors to file")
             addOption("l", true, "load vectors from file")
-            addOption("e", true, "embedding algorithm (default:TransE) TransE or TransR")
+            addOption("e", true, "embedding algorithm (default: TransE) TransE, TransR or ComplEx")
             addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
             addOption("p", true, "property file")
         }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()
-        formatter.printHelp("TransE [OPTIONS] graph.ttl query.csv", options)
+        formatter.printHelp("TranSPARQL [OPTIONS] graph.ttl query.csv", options)
         exitProcess(0)
     }
     val cmds = cmd.args
@@ -51,19 +51,13 @@ suspend fun main(args: Array<String>) {
             LoadRDF(cmds[0])
         }
     logger.info { "End RDF Graph Loading..." }
-    val transE: Embedding =
-        if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
-            if (cmd.hasOption("p")) {
-                TransR(cmd.getOptionValue("p"))
-            } else {
-                TransR()
-            }
-        } else {
-            if (cmd.hasOption("p")) {
-                TransE(cmd.getOptionValue("p"))
-            } else {
-                TransE()
-            }
+    val properties = cmd.getOptionValue("p")
+    val transE =
+        when (cmd.getOptionValue("e", "TransE").lowercase()) {
+            "transe" -> if (properties == null) TransE() else TransE(properties)
+            "transr" -> if (properties == null) TransR() else TransR(properties)
+            "complex" -> if (properties == null) ComplEx() else ComplEx(properties)
+            else -> error("Unknown embedding algorithm: ${cmd.getOptionValue("e")}")
         }
     if (cmd.hasOption("s")) {
         val entities = csv.entities

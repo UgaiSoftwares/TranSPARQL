@@ -14,7 +14,7 @@ cd TranSPARQL
 
 `graph.ttl` contains RDF in Turtle format. Each row in `query.csv` contains three fields in the order `head,relation,tail`.
 
-Prefix a prediction variable with `??` and put a positive distance threshold in parentheses. TransE uses Manhattan distance when `l1Flag=true` (the default) and Euclidean distance when `l1Flag=false`. A candidate qualifies when its distance is strictly below the threshold. Convert thresholds from the previous squared Euclidean scoring to Euclidean units by taking their square root.
+Prefix a prediction variable with `??` and put a distance threshold in parentheses. TransE uses Manhattan distance when `l1Flag=true` (the default) and Euclidean distance when `l1Flag=false`. A candidate qualifies when its distance is strictly below the threshold. Convert thresholds from the previous squared Euclidean scoring to Euclidean units by taking their square root.
 
 Save the following query as `query.csv` to try it with the repository's sample CSV graph.
 
@@ -95,6 +95,41 @@ val metrics = model.evaluate(testTriples, otherKnownTriples = validationTriples)
 
 Before scoring a training batch, TransR checks the projection norm of each sampled head and tail under its relation. Validation scores a constrained checkpoint without changing the parameters used for the next epoch. A relation's checkpoint projection is scaled only when at least one projected entity exceeds unit length. During validation and test ranking, projected entities are reused across all queries for the same relation.
 
+## ComplEx training and evaluation
+
+Use `-e ComplEx` to select the FP32 implementation of
+[*Complex Embeddings for Simple Link Prediction*](https://proceedings.mlr.press/v48/trouillon16.html).
+The implementation follows the Hermitian score and summed minibatch gradients in
+the [paper and supplement](https://proceedings.mlr.press/v48/trouillon16-supp.pdf).
+Gaussian initialization, sampling with replacement, and uniform head or tail corruption
+follow the [authors' implementation](https://github.com/ttrouill/complex).
+
+`n` is the complex rank. Each embedding stores `n` real and `n` imaginary components.
+The minibatch AdaGrad settings are `complexLearningRate` (default 0.5),
+`complexRegularization` (0.01), and `complexNegatives` (10).
+Set `batchSize` or let the model derive it from `nbatches`.
+Set `seed` to repeat sampling and initialization.
+ComplEx uses up to eight workers for triple encoding, Gaussian vector calculation,
+and large training batches. Set `complexParallelism` from 1 to 8 to change the
+worker count. Seeded training uses the same random draws and accumulates each
+coordinate's gradients in the same order across worker counts.
+
+The Kotlin `logit(head, relation, tail)` API returns the paper's score, with higher
+values indicating stronger predictions. The CLI and the candidate prediction APIs
+use the negative logit so that the existing `??` threshold keeps candidates with
+scores strictly below the threshold. For example, `??TAIL(0)` keeps positive logits.
+`-s` and `-l` save and restore ComplEx models and their known training triples.
+
+```kotlin
+val model = ComplEx().prepare(entities, relations, trainingTriples)
+model.run(validationTriples, validationInterval = 50, patience = 1)
+val metrics = model.evaluate(testTriples, otherKnownTriples = validationTriples)
+```
+
+Use the Kotlin triple order `head, tail, relation`. Validation selects the best
+filtered MRR checkpoint. For a tie, reciprocal rank uses the average tied rank.
+Evaluation reports raw and filtered mean rank, MRR, and Hits@10.
+
 ## System requirements
 
 JDK 21 or later is required. The program has been tested on Windows 10 and Linux and is expected to work on macOS.
@@ -102,12 +137,52 @@ JDK 21 or later is required. The program has been tested on Windows 10 and Linux
 ## Implementation variants
 
 - `master` is a straightforward implementation based on [KB2E's TransE implementation](https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp). It uses threads to speed up tasks such as initialization.
-- `coroutine` implements the original TransE minibatch training procedure and supports validation-based model selection.
+- `coroutine` provides FP32 TransE, TransR, and ComplEx. It implements the
+  original TransE minibatch training procedure and supports validation-based model
+  selection and parallel link-prediction evaluation.
 - `fastTransE` uses threading and adopts the [Fast-TransX algorithm](https://github.com/thunlp/Fast-TransX/blob/master/transE/transE.cpp).
 
-In a local FB15K benchmark, `fastTransE` was about three times as fast as `master`. The timings include data loading and were measured with `n=50` and four CPU threads on a 3.0 GHz Intel Xeon.
+### Current `coroutine` benchmark
 
-| Branch | Training time |
+The benchmark trains TransE on the FB15K training split (483,142 triples)
+with `n=50`, `nepoch=100`, `nbatches=100`, `rate=0.001`, `margin=1.0`,
+`l1Flag=true`, `method=0`, and `seed=42`. It ran on Linux with
+Temurin JDK 21.0.12 and four physical cores of an Intel Xeon w5-3535X.
+Each trial launched a fresh JVM with a 1 GiB initial heap and a 2 GiB
+maximum heap.
+
+| Trial | CLI wall-clock time | Initialization and training |
+| --- | ---: | ---: |
+| 1 | 28.297 s | 24.337 s |
+| 2 | 27.667 s | 23.988 s |
+| 3 | 27.721 s | 23.934 s |
+| Median | **27.721 s** | **23.988 s** |
+
+The CLI wall-clock time includes JVM startup, TSV loading, graph preparation,
+training, and saving the model. The training column uses the CLI's `End Learning`
+timer, which starts after graph preparation and includes vector initialization.
+The hardware, implementation, and recorded settings differ from the historical
+benchmark below.
+
+Save the settings above to `fb15k.properties`, then run the training-only
+CLI. This command uses CPU IDs 0 through 3, which were on separate physical
+cores on the benchmark machine.
+
+```sh
+./gradlew shadowJar
+OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 \
+  taskset -c 0-3 java -Xms1g -Xmx2g -XX:ActiveProcessorCount=4 \
+  -jar build/libs/TranSPARQL-all.jar -e TransE -r TSV \
+  -p fb15k.properties -s fb15k-model.bin train.txt
+```
+
+### Historical branch benchmark
+
+The historical FB15K benchmark included data loading and used `n=50` and four
+CPU threads on a 3.0 GHz Intel Xeon. The `coroutine` row reflects the 2019
+implementation.
+
+| Branch | Historical training time |
 | --- | ---: |
 | `master` | 202 seconds |
 | `coroutine` | 148 seconds |
