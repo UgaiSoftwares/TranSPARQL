@@ -11,76 +11,67 @@ AIFB reproduction results and instructions are available in [Experiments.md](Exp
 ```sh
 git clone https://github.com/UgaiSoftwares/TranSPARQL.git
 cd TranSPARQL
-./gradlew run --args='graph.ttl query.csv'
 ```
 
-`graph.ttl` contains RDF in Turtle format. Each row in `query.csv` contains three fields in the order `head,relation,tail`.
+### Run a SPARQL query
 
-Prefix a prediction variable with `??` and put a confidence threshold in
-parentheses. By default, `??TYPE(0.9)` accepts candidates with at least 90%
-calibrated confidence. Prediction queries require model-specific coefficients
-in the properties file. See [Prediction confidence](#prediction-confidence)
-for setup.
-
-Save the following query as `query.csv` to try the repository's sample graph
-in distance mode. TransE uses Manhattan distance with `l1Flag=true` and
-Euclidean distance with `l1Flag=false`.
-
-```csv
-http://ex.com/C,http://ex.com/r2,??TAIL(40.0)
-?TAIL,http://ex.com/r3,?D
-??D(40.0),http://ex.com/r2,http://ex.com/A
-```
-
-The query predicts `TAIL` from `C` and `r2`, follows `r3` from `TAIL` to `D`, and predicts which values of `D` link to `A` via `r2`. The broad threshold is for this example.
-
-```sh
-./gradlew run --args='--score-mode distance -r CSV src/test/resources/graph.csv query.csv'
-```
-
-In one run, the result table contained these bindings. Distances and row order can vary between runs.
-
-| TAIL | D |
-| --- | --- |
-| `http://aaa.com/B` | `http://aaa.com/D` |
-| `http://ex.com/B` | `http://ex.com/D` |
-
-To list the available command-line options, run the following command.
-
-```sh
-./gradlew run --args='-h'
-```
-
-The CLI accepts SPARQL SELECT files with a `.rq`, `.sparql`, or `.tsparql`
-extension. Save this query as `query.rq` to run the same search against the
-sample graph.
+Save this query as `exact.rq` and run it against the bundled Turtle graph.
 
 ```sparql
-PREFIX ex: <http://ex.com/>
-SELECT ?TAIL ?D WHERE {
-  ex:C ex:r2 ??TAIL(40.0) .
-  ?TAIL ex:r3 ?D .
-  ??D(40.0) ex:r2 ex:A .
+SELECT ?license WHERE {
+  <http://ex.com/0> <http://purl.org/net/ns/doas#license> ?license .
 }
 ```
 
 ```sh
-./gradlew run --args='--score-mode distance -r CSV src/test/resources/graph.csv query.rq'
+./gradlew run --args='sample.ttl exact.rq'
 ```
 
+This query reads the existing license triple and requires no calibration.
+The CLI accepts SPARQL SELECT files with a `.rq`, `.sparql`, or `.tsparql`
+extension.
+
+### Predict links with a confidence threshold
+
+The default prediction mode uses calibrated confidence. Prepare a trained
+model and a properties file with its [calibration coefficients](#prediction-confidence).
+For example, save this query as `query.rq` to search for license candidates
+with at least 90% confidence.
+
+```sparql
+SELECT ?license WHERE {
+  <http://ex.com/0> <http://purl.org/net/ns/doas#license> ??license(0.9) .
+}
+```
+
+```sh
+./gradlew run --args='-e TransE -p calibrated.properties -l model.bin graph.ttl query.rq'
+```
+
+Use a graph containing the subject and predicate in the query, and use
+coefficients fitted for the loaded model. Choose `-e TransR` or `-e ComplEx`
+for a model trained with that algorithm. The results depend on the graph,
+model, and calibration.
+
 Put each predictor in a simple triple in the outer `WHERE` group, with one
-`??variable(threshold)` and two constant terms in that triple. Use ordinary
-`?variable` references in the projection and elsewhere in the query. Standard
-clauses such as `FILTER` and `ORDER BY` operate on the extended graph.
+`??variable(threshold)` and two constant terms. Use ordinary `?variable`
+references in the projection and joins. Clauses such as `FILTER` and
+`ORDER BY` operate on the graph with predicted triples added.
 
-By default, the CLI scores predictions sequentially and queries a read-only union of
-the source graph and predicted triples. Set `searchParallelism` to a value from 2 to 8
-in the properties file passed with `-p` to score independent expressions and split
-large candidate scans across workers.
-Use `-l` to load a saved model when measuring search time separately from training.
+The CLI also accepts query CSV files in `head,relation,tail` order. The
+equivalent `query.csv` has one row.
 
-See [Server.md](Server.md) for the HTTP query API, per-predicate model selection,
-and the interactive query page.
+```csv
+http://ex.com/0,http://purl.org/net/ns/doas#license,??license(0.9)
+```
+
+By default, the CLI scores predictions sequentially and queries a read-only
+union of the source graph and predicted triples. Set `searchParallelism`
+from 2 to 8 in the properties file to score independent expressions and
+split large candidate scans across workers.
+
+Run `./gradlew run --args='-h'` for CLI options. See [Server.md](Server.md)
+for the HTTP API and interactive query page.
 
 ## Prediction confidence
 
